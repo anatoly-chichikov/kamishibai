@@ -2070,7 +2070,7 @@ dependencies = [
 
 [[package]]
 name = "kamishibai"
-version = "1.19.0"
+version = "1.19.1"
 dependencies = [
  "allsorts",
  "anyhow",
