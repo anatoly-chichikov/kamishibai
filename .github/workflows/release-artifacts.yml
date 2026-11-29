@@ -86,6 +86,13 @@ jobs:
           echo "KAMISHIBAI_VERSION=${version}" >> "${GITHUB_ENV}"
           echo "KAMISHIBAI_ARCHIVE=${archive}" >> "${GITHUB_ENV}"
       - run: cargo build --release --locked
+        if: runner.os != 'Windows'
+      - name: Build Windows binary
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules"
+          cargo build --release --locked
       - name: Verify binary
         shell: bash
         run: |

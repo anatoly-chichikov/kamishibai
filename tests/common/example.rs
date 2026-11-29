@@ -20,18 +20,32 @@ pub(crate) struct Example {
 impl Example {
     /// Build the example `name` in the profile of the running test and locate it through Cargo's artifact message.
     pub(crate) fn built(name: &str) -> Self {
+        let directory = Path::new(env!("CARGO_BIN_EXE_kamishibai"))
+            .parent()
+            .expect("invariant: Cargo must give the CLI binary an output directory");
+        let profile = directory
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("invariant: the CLI output directory must name a Cargo profile");
+        let target = directory.parent().expect(
+            "invariant: the CLI profile directory must be under the Cargo target directory",
+        );
         let mut command = Command::new(env!("CARGO"));
-        command.current_dir(env!("CARGO_MANIFEST_DIR")).args([
-            "build",
-            "--example",
-            name,
-            "--profile",
-            &profile(),
-            "--message-format=json",
-            "--offline",
-            "--locked",
-            "--quiet",
-        ]);
+        command
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .args([
+                "build",
+                "--example",
+                name,
+                "--profile",
+                named(profile),
+                "--message-format=json",
+                "--offline",
+                "--locked",
+                "--quiet",
+                "--target-dir",
+            ])
+            .arg(target);
         let output = bounded(command, Duration::from_secs(600))
             .unwrap_or_else(|error| panic!("example {name} could not be built: {error:#}"));
         if !output.status.success() {
@@ -73,22 +87,10 @@ impl Example {
     }
 }
 
-fn profile() -> String {
-    let executable =
-        std::env::current_exe().expect("invariant: running test executable must have a path");
-    let directory = executable
-        .parent()
-        .and_then(Path::parent)
-        .and_then(Path::file_name)
-        .and_then(|name| name.to_str())
-        .expect("invariant: test executable must live in the deps directory of its profile");
-    named(directory)
-}
-
-fn named(directory: &str) -> String {
+fn named(directory: &str) -> &str {
     match directory {
-        "debug" => String::from("dev"),
-        profile => profile.to_owned(),
+        "debug" => "dev",
+        profile => profile,
     }
 }
 
@@ -192,9 +194,7 @@ fn terminate(child: &mut Child) {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(unix)]
-    use std::path::Path;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     #[cfg(unix)]
     use std::process::Command;
     #[cfg(unix)]
@@ -202,7 +202,20 @@ mod tests {
 
     #[cfg(unix)]
     use super::bounded;
-    use super::{executable, named};
+    use super::{Example, executable, named};
+
+    #[test]
+    fn an_example_cannot_build_in_a_different_output_directory_from_the_cli() {
+        let directory = Path::new(env!("CARGO_BIN_EXE_kamishibai"))
+            .parent()
+            .expect("invariant: Cargo must give the CLI binary an output directory");
+        let example = Example::built("tui_skeleton");
+        assert_eq!(
+            example.binary.parent(),
+            Some(directory.join("examples").as_path()),
+            "the example was built outside the CLI binary's Cargo output directory"
+        );
+    }
 
     #[cfg(unix)]
     fn launcher(script: &str) -> Command {
@@ -266,8 +279,8 @@ mod tests {
     #[test]
     fn a_custom_profile_cannot_lose_its_own_directory_name() {
         assert_eq!(
-            named("release"),
-            "release",
+            named("inspection"),
+            "inspection",
             "a named profile was rewritten instead of reused"
         );
     }
