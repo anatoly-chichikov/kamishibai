@@ -3,6 +3,7 @@
 //! Each launch runs in its own process group on Unix. One deadline covers the process and the
 //! reading of its output; once it passes, the whole group is killed so no descendant outlives it.
 
+use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
@@ -27,12 +28,12 @@ impl Example {
             .file_name()
             .and_then(|name| name.to_str())
             .expect("invariant: the CLI output directory must name a Cargo profile");
-        let target = directory.parent().expect(
+        let output = directory.parent().expect(
             "invariant: the CLI profile directory must be under the Cargo target directory",
         );
-        let mut command = Command::new(env!("CARGO"));
+        let (root, platform) = destination(output, option_env!("CARGO_BUILD_TARGET"));
+        let mut command = cargo();
         command
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
             .args([
                 "build",
                 "--example",
@@ -45,7 +46,10 @@ impl Example {
                 "--quiet",
                 "--target-dir",
             ])
-            .arg(target);
+            .arg(root);
+        if let Some(platform) = platform {
+            command.arg("--target").arg(platform);
+        }
         let output = bounded(command, Duration::from_secs(600))
             .unwrap_or_else(|error| panic!("example {name} could not be built: {error:#}"));
         if !output.status.success() {
@@ -85,6 +89,61 @@ impl Example {
         }
         String::from_utf8(output.stdout).expect("invariant: examples print UTF-8")
     }
+}
+
+fn cargo() -> Command {
+    let mut command = Command::new(env!("CARGO"));
+    command.current_dir(env!("CARGO_MANIFEST_DIR"));
+    command
+}
+
+/// Split Cargo's profile parent into the target directory and an optional target argument.
+/// Cargo metadata distinguishes a configured target directory named after a platform.
+fn destination<'a>(output: &'a Path, requested: Option<&'a str>) -> (&'a Path, Option<&'a OsStr>) {
+    let (Some(root), Some(platform)) = (output.parent(), output.file_name()) else {
+        return (output, None);
+    };
+    if let Some(requested) = requested.filter(|value| !value.is_empty()) {
+        let spec = Path::new(requested);
+        if spec.extension() == Some(OsStr::new("json")) && spec.file_stem() == Some(platform) {
+            return (root, Some(spec.as_os_str()));
+        }
+        return (root, Some(platform));
+    }
+    let mut command = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
+    command.args(["--print", "target-list"]);
+    let targets = queried(command, "rustc target list");
+    if !targets.lines().any(|target| platform == OsStr::new(target)) {
+        return (output, None);
+    }
+    let mut command = cargo();
+    command.args([
+        "metadata",
+        "--format-version=1",
+        "--no-deps",
+        "--offline",
+        "--locked",
+    ]);
+    let metadata: serde_json::Value = serde_json::from_str(&queried(command, "Cargo metadata"))
+        .expect("invariant: Cargo metadata must be JSON");
+    let configured = metadata["target_directory"]
+        .as_str()
+        .expect("invariant: Cargo metadata must report the target directory");
+    if output == Path::new(configured) {
+        return (output, None);
+    }
+    (root, Some(platform))
+}
+
+fn queried(command: Command, description: &str) -> String {
+    let output = bounded(command, Duration::from_secs(30))
+        .unwrap_or_else(|error| panic!("could not query {description}: {error:#}"));
+    assert!(
+        output.status.success(),
+        "could not query {description}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("invariant: tool query output must be UTF-8")
 }
 
 fn named(directory: &str) -> &str {
@@ -194,6 +253,7 @@ fn terminate(child: &mut Child) {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
     use std::path::{Path, PathBuf};
     #[cfg(unix)]
     use std::process::Command;
@@ -202,7 +262,22 @@ mod tests {
 
     #[cfg(unix)]
     use super::bounded;
-    use super::{Example, executable, named};
+    use super::{Example, destination, executable, named};
+
+    #[test]
+    fn the_inherited_target_cannot_become_part_of_the_target_directory() {
+        assert_eq!(
+            destination(
+                Path::new("test artifacts/aarch64-apple-darwin"),
+                Some("host-tuple")
+            ),
+            (
+                Path::new("test artifacts"),
+                Some(OsStr::new("aarch64-apple-darwin"))
+            ),
+            "the selected platform was included in the target directory or lost from the target argument"
+        );
+    }
 
     #[test]
     fn an_example_cannot_build_in_a_different_output_directory_from_the_cli() {
