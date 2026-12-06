@@ -22,7 +22,7 @@ Built for people who actually do the reps: kamishibai multiplies your effort, it
 
 1. Spaced repetition turns recognition into recall — the gap between "I've seen this" and "I can use it".
 2. Every sentence is written for its word — one sense, your language pair, nothing pulled from a textbook. Phrase by phrase, a language matrix forms in your head.
-3. One word in, full card out in seconds — image, sentence, audio. No 20-minute manual workflow, no quality cut.
+3. One word in, full card out in about a minute — image, sentence, audio. No 20-minute manual workflow, no quality cut.
 4. Natural emotional voice from Gemini. Real intonation, not robotic playback.
 5. Designed to look good, especially for manga readers — learning shouldn't feel like a spreadsheet.
 6. Bring your own Gemini key — your data, your control.
@@ -41,6 +41,8 @@ Or through Homebrew:
 brew install anatoly-chichikov/tap/kamishibai
 ```
 
+It runs on macOS, Linux and Windows. Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) to create cards, and install [Anki](https://apps.ankiweb.net/) to review them. kamishibai is free; Gemini requests made with your key are charged by Google. What that costs and where your words are sent: [questions before installing](https://kamishibai.io/faq/).
+
 ## Run
 
 ```bash
@@ -49,20 +51,22 @@ kamishibai
 
 kamishibai asks once — your language and your Gemini key, on the welcome screen — and remembers both. If `GEMINI_API_KEY` is set, the welcome screen offers to load it.
 
-The TUI walks you from raw words through review to finished cards, and writes the `.apkg` plus a printable PDF into `Kamishibai` under your platform Documents folder.
+Then three steps:
+
+1. **your words** — type or paste words and phrases, one per line.
+2. **word meanings** — see how each word was understood and choose the meanings you want to learn. You can also set the level, A1 to C2, and ask for statements, questions or dialogues.
+3. **your cards** — every chosen meaning becomes a card while you watch. Open one to check it; if the sentence is off, say what to change and generate it again.
 
 ![demo](docs/tui-states/live/capture.gif)
 
-### What You Get
+### What you get
 
-kamishibai writes:
+kamishibai writes two files into `Kamishibai` in your Documents folder:
 
 - an `.apkg` deck for Anki ([example](docs/samples/fr-en.apkg))
-- a printable `.pdf` review sheet ([example](docs/samples/fr-en.pdf))
+- a printable `.pdf` of paper cards — four to an A4 page, cut and fold ([example](docs/samples/fr-en.pdf))
 
-The front asks: the illustration, the sentence in your language, a hint. The back answers: the same sentence in the learning language, read by a native voice, with the gloss, IPA, and a usage note.
-
-The printable sheet uses four fixed-size fold-cards per A4 page. New explanations show the selected meaning first and brighter, within the five-line glossary limit. More than five reviewed meanings keep the metadata explanation without calling the explanation writer or editor. Legacy contexts retain their original five-meaning projection and bold selected meaning. The complete meaning list stays available for choosing cards. Concise guidance on usage, unsuitable situations, and one useful nuance follows the glossary. Denser cards use tighter spacing within the same card size.
+The front asks: the illustration, the sentence in your language, a hint. The back answers: the same sentence in the learning language, read by a native voice, with the gloss, IPA, and a usage note — where you'll hear the word, where it's out of place, and one subtlety.
 
 Import the deck into Anki, and the cards look roughly like this on your phone:
 
@@ -71,110 +75,53 @@ Import the deck into Anki, and the cards look roughly like this on your phone:
   <img src="docs/previews/anki-card-back.jpg" alt="Anki card back preview" width="260">
 </p>
 
-The reviewed explanation lists the meanings with the card’s own meaning first
-and brighter. The familiar sections describe where it occurs,
-where it does not fit, and a useful nuance; empty sections disappear. Only
-headings are bold, learning-language phrases use the reader's quotation marks,
-and a common mistake includes a short reason. The author and editor each get
-up to one repair. Card writing, a spelling retry, pronunciation, and explanation
-share a limit of six text requests per metadata attempt and 24 over four
-attempts per card. A rejected explanation keeps the original metadata text. Existing cached cards and Anki
-note identities stay intact, including imported JSON without a context format.
-
 ## Console
 
-The same flow runs headless without opening the TUI. Start with the
-version-matched contract embedded in the installed binary:
+The same flow runs headless, without the TUI:
+
+```bash
+kamishibai new --word flâner --word canard   # creates a session; the language is autodetected
+kamishibai generate --wait                   # generate + publish, blocking until done
+kamishibai result                            # the finished cards + the deck and PDF paths
+```
+
+Set your language and Gemini key once — through the TUI's welcome screen or `kamishibai config`.
+
+Building an agent or a script? Its contract ships inside the binary, matched to the installed version:
 
 ```bash
 kamishibai agent-contract
 ```
 
-It covers first-time setup, JSON commands and errors, key handling, polling,
-and output paths. The repository copy is [llms.txt](llms.txt).
+The repository copy is [llms.txt](llms.txt).
 
-## Export Anki history to the web
-
-Close Anki, then run:
-
-```bash
-kamishibai export
-```
-
-A separate guided screen checks that Anki is closed, lets you choose a profile
-and exact decks, then shows the cards, reviews, destination folder and any missing
-media. Press Enter on this summary to save in Downloads; nothing is written
-before that confirmation. The last screen links the folder and file, then points
-to [app.kamishibai.io](https://app.kamishibai.io/import), where the import sheet
-suggests the language pair. No Gemini key is needed.
-
-Use `--out DIR` for another destination. Esc goes back and Ctrl+C exits from
-selection pages. During saving, either key requests cancellation. If the worker
-cancels before publication, Ctrl+C prints `export cancelled, nothing saved` after cleanup.
-If the worker publishes the verified ZIP first, Ctrl+C prints `saved <path>` in the terminal.
-For scripts, `--json` previews without writing and `--save` saves without opening
-the screen:
-
-```bash
-kamishibai export --profile 'User 1' --deck 'French::Daily' --json
-kamishibai export --profile 'User 1' --deck 'French::Daily' --out /tmp/history --save --json
-```
-
-Deck names are exact; repeat `--deck` to include subdecks separately. Without
-`--deck`, decks containing Kamishibai notes are selected initially. `--collection`
-accepts an explicit `collection.anki2` path. The file format and refusal details
-are in [the console contract](llms.txt).
-
-## Bring Your Own JSON
+## Bring your own JSON
 
 You don't have to let Gemini write the cards. The card format is plain, strict JSON, and kamishibai takes it from anywhere: an LLM you prompt yourself, a script over your reading history, your own hands. Entries land on the cards verbatim — the writing pass is skipped — and kamishibai adds only what JSON can't carry: the audio and the illustration, both generated from the target sentence.
 
 ```bash
-kamishibai cards.json                # review and build in the TUI
-kamishibai new --build cards.json --json
-kamishibai generate --json
+kamishibai cards.json                                 # review and build in the TUI
+kamishibai new --build cards.json --generate --wait   # or headless, in one command
 ```
 
 Decks round-trip, too: `kamishibai result --json` returns the finished cards in the same schema, ready to edit and feed back in. See [the contract](docs/cards-json.md) for what each field is and where it lands on the card.
 
 ## Languages
 
-Thirty-one languages:
+Thirty-one languages, any two as a pair: English, Chinese, Spanish, Japanese, French, German, Korean, Russian, Italian, Portuguese, Hindi, Arabic, Turkish, Polish, Ukrainian, Indonesian, Vietnamese, Thai, Greek, Hebrew, Dutch, Czech, Serbian (Latin script), Georgian, Eastern Armenian, Iranian Persian, Swedish, Romanian, Hungarian, Finnish and Latin (Classical pronunciation).
 
-- `en` English
-- `zh` Chinese
-- `es` Spanish
-- `ja` Japanese
-- `fr` French
-- `de` German
-- `ko` Korean
-- `ru` Russian
-- `it` Italian
-- `pt` Portuguese
-- `hi` Hindi
-- `ar` Arabic
-- `tr` Turkish
-- `pl` Polish
-- `uk` Ukrainian
-- `id` Indonesian
-- `vi` Vietnamese
-- `th` Thai
-- `el` Greek
-- `he` Hebrew
-- `nl` Dutch
-- `cs` Czech
-- `sr` Serbian (Latin script)
-- `ka` Modern Georgian
-- `hy` Eastern Armenian
-- `fa` Iranian Persian
-- `sv` Swedish
-- `ro` Romanian
-- `hu` Hungarian
-- `fi` Finnish
-- `la` Latin (Classical pronunciation)
-
-Latin uses restored Classical pronunciation in generation and speech requests.
-
-Choose your language once. The app uses it for card labels, then detects what you're learning from each batch: paste French words for a French deck, Japanese words for a Japanese deck. When a word lives in several languages at once, `Ctrl+L` sets the pair for that batch yourself.
+Choose your language once. kamishibai writes every translation and explanation in it, then detects what you're learning from each batch: paste French words for a French deck, Japanese words for a Japanese deck. When a word lives in several languages at once, `Ctrl+L` sets the pair for that batch yourself.
 
 Words in your own language work too, mixed right in with the rest — kamishibai translates each one into what you're learning and builds the card from that.
+
+## Take your Anki history to Kamishibai web
+
+`kamishibai export` saves your Anki cards and their reviews as one file for [Kamishibai web](https://app.kamishibai.io/import). Close Anki, then run:
+
+```bash
+kamishibai export
+```
+
+A guided screen lets you choose the profile and the decks, shows what will be saved, and writes nothing until you confirm. The file lands in Downloads. Anki is only read, never changed, and no Gemini key is needed.
+
+If you press Ctrl+C while it saves, the terminal says how it ended: `export cancelled, nothing saved` or `saved <path>`. Scripts skip the screen with `--save` and `--json`, described in [the console contract](llms.txt).
