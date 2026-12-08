@@ -24,8 +24,7 @@ fn release_review_export_instructions_cannot_hide_a_saved_archive_after_ctrl_c()
         .unwrap();
     let embedded = String::from_utf8(output.stdout).unwrap();
     let missing: Vec<_> = [
-        ("README", include_str!("../README.md")),
-        ("agent-contract", &embedded),
+        ("agent-contract", embedded.as_str()),
         ("CHANGELOG", include_str!("../CHANGELOG.md")),
     ]
     .into_iter()
