@@ -454,6 +454,7 @@ fn production_registry_prompt_allows_four_views_of_fewer_semantic_beats() {
     let prompt = include_str!("../assets/layout_features_prompt.txt");
     assert!(
         prompt.contains("Select the highest count whose added view still shows distinct sentence-grounded information")
+            && prompt.contains("It may exceed semantic_beat_count")
             && prompt.contains("Generic four-shot example")
             && prompt.contains("These may be simultaneous or adjacent phases of the stated action"),
         "registry prompt still collapses a rich process into one shot per semantic beat"
