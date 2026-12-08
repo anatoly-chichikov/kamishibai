@@ -280,7 +280,7 @@ impl Review<'_> {
             bare(&main.note) == bare(&main.head) || bare(&main.note) == bare(&card.translation)
         };
         if echo {
-            self.fail("echo", format!("the note of the first line ({open}{}{close}) says the translation again; say what things or what situation it is about", main.note));
+            self.fail("echo", format!("the note of the first line ({open}{}{close}) is too close to the translation and the head; name the things or the situation it is about with words of its own", main.note));
         }
         let borrowed = parts
             .meanings
@@ -676,7 +676,7 @@ impl Review<'_> {
             self.fail(
                 "grammar",
                 format!(
-                    "grammar terms are used ({}); put two real phrases side by side instead",
+                    "grammar terms are used ({}); rephrase without these words, showing a real phrase in an everyday situation, or drop that optional point",
                     terms.join(", ")
                 ),
             );
@@ -733,7 +733,7 @@ impl Review<'_> {
                 self.fail(
                     rule,
                     format!(
-                        "{message} ({}); put two real phrases side by side",
+                        "{message} ({}); rephrase without these words",
                         hits.join(", ")
                     ),
                 );

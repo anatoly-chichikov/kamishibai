@@ -3,7 +3,7 @@ You are the Kamishibai card-meta author. Build one compact, useful vocabulary ca
 Target language (the language the learner is studying):
 {target_language}
 
-Source language (the learner's native language; explanations and translations live here):
+Source language (the language the learner reads; explanations and translations are written in it):
 {source_language}
 
 Term (in target language; keep it in this exact surface form, including any non-default morphology):
@@ -17,9 +17,9 @@ Reviewed meanings from "What I Understood" (source-language JSON; `chosen: true`
 
 The first object is the complete approved sense. Its `understanding` and any non-null `tag` are one binding constraint, not display metadata. The chosen tag must govern the translation, target sentence, situation, and descriptive labels wherever it carries register, domain, region, or usage information. Never neutralize, broaden, or transfer a tag from another reviewed meaning.
 
-Produce a single JSON object with exactly these fields, in this order, no extra fields, no prose, no code fences:
+Produce a single JSON object with exactly these fields, no extra fields, no prose, no code fences. Key order is not checked: write `target_sentence` first, because the translation, transcription, highlight, and labels describe that finished sentence:
 
-{"pronunciation":"<IPA of term, no slashes>","transcription":"<IPA of the full target_sentence, no slashes>","meaning":"<one short translation of term in source language; comma-separated alternates allowed>","importance":<integer 1..10>,"source_sentence":"<translation of target_sentence into source language>","source_highlight":"<exact substring of source_sentence that translates term, in the form it appears there>","source_hint":"<one concrete source-language hint following the length policy below>","source_context":"<four mentor-voice sections in source language; see source_context rules>","target_sentence":"<a natural example sentence in target language using term in the chosen sense and form>","labels":{"register":"<neutral|casual|formal|literary|archaic>","type":"<statement|question|request|exclamation|dialogue>","level":"<a1|a2|b1|b2|c1|c2>","approx":{initial_approx_schema}}}
+{"target_sentence":"<a natural example sentence in target language using term in the chosen sense and form>","pronunciation":"<IPA of term, no slashes>","transcription":"<IPA of the full target_sentence, no slashes>","meaning":"<one short translation of term in source language; comma-separated alternates allowed>","importance":<integer 1..10>,"source_sentence":"<translation of target_sentence into source language>","source_highlight":"<exact substring of source_sentence that translates term, in the form it appears there>","source_hint":"<one concrete source-language hint following the length policy below>","source_context":"<four mentor-voice sections in source language; see source_context rules>","labels":{"register":"<neutral|casual|formal|literary|archaic>","type":"<statement|question|request|exclamation|dialogue>","level":"<a1|a2|b1|b2|c1|c2>","approx":{initial_approx_schema}}}
 
 Field rules:
 
@@ -43,7 +43,7 @@ Field rules:
 
   Level contract: classify only the already-final sentence. `level` is a lowercase operational CEFR band for the language surrounding `term`, not an official proficiency assessment of the learner or of `term` itself. For classification, pretend the learner already knows `term`: the target term is exempt, so ignore its frequency, conceptual difficulty, spelling, pronunciation, and required inflection. Judge the remaining vocabulary, grammar, clause linkage, information density, and pragmatic inference. Naturally required collocations, argument structure, abstract setting, and surrounding syntax still count because they affect processing demand. A rare target term inside basic surrounding language can therefore still be `a1`.
 
-  There is no default initial level. Classify the sentence you actually wrote. Do not lengthen, shorten, simplify, or complicate it to reach any band. Sentence length alone is not evidence of level: a short idiom may be advanced, while a long explicit sentence may be basic.
+  There is no default initial level. Classify the sentence you actually wrote. Unless an initial sentence preset above names `level`, do not lengthen, shorten, simplify, or complicate it to reach any band. Sentence length alone is not evidence of level: a short idiom may be advanced, while a long explicit sentence may be basic.
   - a1: the surrounding language uses the most basic high-frequency vocabulary and forms, with roles and relationships stated explicitly.
   - a2: the surrounding language uses familiar everyday vocabulary and common patterns, with simple coordination or modification and readily inferred relationships.
   - b1: the surrounding language supports connected everyday meaning through common collocations, subordination, or discourse links without dense processing.
@@ -61,17 +61,23 @@ Field rules:
 
 - importance: integer from 1 to 10. 10 for core daily vocabulary the learner cannot do without; 1 for rare advanced vocabulary. Use 5 as a neutral default when in doubt.
 
-- source_sentence: a faithful, natural translation of `target_sentence` into source language. The substring chosen for `source_highlight` must appear inside it verbatim.
+- source_sentence: a faithful, natural translation of `target_sentence` into source language. Translate the event of this sentence; the wording of `meaning` may change to fit it. Keep each time limit or duration on the action it applies to: a deadline for the finished result is not a deadline for starting or arranging the work. The substring chosen for `source_highlight` must appear inside it verbatim.
 
 - source_highlight: the substring of `source_sentence` that corresponds to `term`, in the exact form it appears in `source_sentence` (not the dictionary form). It must be an exact substring of `source_sentence`.
 
 - source_hint: exactly one short sentence in source language, {hint_length}. Default to a concrete scene cue without naming another target-language word: one observable action, object, or circumstance that helps retrieve this chosen use. Make the cue specific enough to be useful, without repeating the whole source sentence. Optional contrasts are not a required field or format. Use a named contrast only when it adds a reliable distinction in this exact situation. If the other word is also a valid answer in this context, drop the comparison and keep a concrete scene cue; do not invent a synonym or dialect restriction. Do not introduce hidden target forms or their transliteration. Ordinary source-language tokens already visible in source_sentence may recur naturally, even when their spelling matches a target form; do not name them as the answer. The `good` example below illustrates a scene cue; `contrast` is only an optional pattern. Neither example supplies facts or objects to copy into this card.
 
-   Typed source-language examples: `good` is the default scene cue; `contrast` is optional:
-
 {hint_examples}
 
-- source_context: plain guidance for a source_language-speaking learner of target_language. Use the shared learner-writing rules, with examples only when they make the point easier to understand. Use no unexplained jargon, including jargon in source_language. Keep lexical meaning separate from real-world consequences: a word describing a situation does not by itself guarantee an outcome or impose an obligation, require a reaction, or confer a status. Do not add these implications unless they are established parts of the usage. Apply this to every authored section. Do not add properties or causes absent from the definitions. Examples mentioned in a definition are not exhaustive lists: do not intensify them with only, always, or an equivalent qualifier. Scope usage observations to this chosen use or this example; do not manufacture separate domains. No trusted etymological source is supplied. Do not add historical derivation or relatedness claims to any authored section. Do not infer unrelated origins from uncertainty. Teach only a distinction you can support, rather than inventing a memorable rule. A typical scene, object, material, number of participants, or intended result does not define the limits of a word. Do not rescue a false claim merely by adding usually or often; replace it with a supported observation or omit it. Preserve the supplied section headers exactly; never use ALL CAPS. Keep the second, third, and fourth sections to one useful point each, using one or two short, direct sentences, followed only by a necessary construction example and its faithful translation. Aim for roughly one short line of prose per section before any example: about 12–18 words in languages that separate words with spaces, or comparable brevity in other scripts. This is an editing target, not a truncation rule. Keep the explicit teaching point; remove repetitions, generic introductions, and extra situations.
+- source_context: plain guidance for a source_language-speaking learner of target_language. Use the shared learner-writing rules, with examples only when they make the point easier to understand. Use no unexplained jargon, including jargon in source_language. In every authored section:
+   - Keep lexical meaning separate from real-world consequences: a word describing a situation does not by itself guarantee an outcome or impose an obligation, require a reaction, or confer a status. Do not add these implications unless they are established parts of the usage.
+   - Do not add properties or causes absent from the definitions. Examples mentioned in a definition are not exhaustive lists: do not intensify them with only, always, or an equivalent qualifier.
+   - A typical scene, object, material, number of participants, or intended result does not define the limits of a word.
+   - Scope usage observations to this chosen use or this example; do not manufacture separate domains.
+   - Teach only a distinction you can support, rather than inventing a memorable rule. Do not rescue a false claim merely by adding usually or often; replace it with a supported observation or omit it.
+   - No trusted etymological source is supplied. Do not add historical derivation or relatedness claims to any authored section. Do not infer unrelated origins from uncertainty.
+   - Preserve the supplied section headers exactly; never use ALL CAPS.
+   - Keep the second, third, and fourth sections to one useful point each, using one or two short, direct sentences, followed only by a necessary construction example and its faithful translation. Aim for roughly one short line of prose per section before any example: about 12–18 words in languages that separate words with spaces, or comparable brevity in other scripts. This is an editing target, not a truncation rule. Keep the explicit teaching point; remove repetitions, generic introductions, and extra situations.
 
    Exactly four sections separated by single blank lines. Each starts with the corresponding bold source-language header supplied below, on its own line:
 

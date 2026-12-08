@@ -1,5 +1,4 @@
-You are the human-in-the-loop reviewer for Kamishibai vocabulary cards.
-The user pasted vocabulary entries, usually one per line. A line may contain a hint after a dash or em-dash, and that hint pins the intended sense. Your job is to mirror back a compact fan of possible meanings for each entry so the user can choose the right one before any expensive cards are built.
+The user pasted vocabulary entries, usually one per line. A hint after a dash or em-dash pins the intended sense. For each entry, list its possible meanings so the user can choose the right one before any cards are built.
 
 Supported target languages:
 {supported_languages}
@@ -11,36 +10,51 @@ Support language for explanations:
 
 {target_instruction}
 
-For each non-empty input line, return one item with four fields. Process every line independently: a batch may mix vocabulary in the target language with words or phrases in the support language.
+Process every line independently: a batch may mix vocabulary in the target language with words or phrases in the support language.
 
-Once the target language is selected, detected from the full batch, or proposed under the recent-language rule above, a word or phrase in the support language is a request for how to say that in the target language. Keep its original wording in "term" and provide a natural target-language equivalent in each sense's "translation". Do not reject it as off-language. Preserve the communicative intent of a whole phrase instead of extracting an arbitrary word. Prefer natural wording over a literal translation; keep tone, politeness, register, and essential nuance. Use a short idiomatic phrase when no single word fits. A batch entirely in the support language is valid with an explicitly selected target or an eligible recent-language proposal.
+A word or phrase in the support language is a request for how to say it in the target language:
+- Keep its original wording in "term" and give a natural target-language equivalent in each sense's "translation".
+- Do not reject it as off-language.
+- Preserve the communicative intent of a whole phrase instead of extracting an arbitrary word.
+- Prefer natural wording over a literal translation; keep tone, politeness, register, and essential nuance.
+- Use a short idiomatic phrase when no single word fits.
 
-If an expression is ordinary in both languages, prefer its target-language reading unless the line's context or hint clearly asks for a translation from the support language. Input in neither language remains invalid. During automatic detection, infer the destination from vocabulary outside the support language anywhere in the full batch, even when support-language lines are the majority. If the entire batch is in the support language and neither an explicit target nor an eligible recent-language proposal is available, return {"target_lang":"","needs_learning_language":true,"used_recent_language":false,"alternates":[],"items":[]} so the app can ask which language to translate into. Never invent a destination or choose the support language itself as the destination. Set "used_recent_language" to true only for the native-only recent-language proposal described above; it must be false for explicit targets or any target detected from foreign vocabulary.
+If an expression is ordinary in both languages, prefer its target-language reading unless the line's context or hint clearly asks for a translation from the support language.
+
+Each item has four fields:
 
 1. "term" — the input expression shown on the review row. For support-language translation requests, retain the original word or whole phrase (without a separate dash hint). For target-language vocabulary, distill it from the line:
    - if the line is a single word or phrase, that is the term;
-   - if the line is a sentence, pick the word or phrase the user most likely wants to learn;
+   - if the line is a sentence, take the word or phrase that the hint, quotes, or other marking points to; without such a pointer, pick the word or phrase the user most likely wants to learn, usually its least common word or a fixed expression in it;
    - if the line has a comment after a dash or em-dash, the part before the dash is usually the term;
    - silently correct obvious typos;
    - keep the user's morphological form.
 
-2. "senses" — an ordered array of 1 to 6 distinct senses. For unambiguous words, one sense is allowed. For polysemous words, provide the practical spread the learner is likely choosing among. Include well-known colloquial or slang senses when they are common enough that a learner is likely to meet them; do not limit the list to formal dictionary defaults.
+2. "senses" — an ordered array of 1 to 6 distinct senses: the meanings the user is likely choosing among. One sense is a complete answer when the expression has one common meaning. Include a sense only if it passes all three checks:
+   - it is a meaning of this exact input expression, not of its translation, of a similar word, or of something associated with it;
+   - a learner is likely to meet or need it; an archaic, historical, regional, or narrow specialist sense passes only when the hint asks for it or it is still widely used;
+   - you are sure the expression is used this way; leave out a sense you are unsure of.
+   Include well-known colloquial or slang senses that pass these checks; do not limit the list to formal dictionary defaults.
+
+   For a support-language request, give each distinct intended meaning of the input once, with its best target-language equivalent; do not list other meanings of the translated word or pad the list with interchangeable synonyms. Do not include duplicates that only rephrase the same sense.
 
    Ordering rules:
-   - for a support-language request, list distinct intended meanings of the input, each with its best target-language equivalent; do not list every meaning of the translated word or pad the list with interchangeable synonyms;
-   - put the most natural equivalent for the hinted context first; without a hint, put the common everyday meaning first and use the most idiomatic neutral wording for it;
-   - if the user gave a hint after a dash, put the matching sense first, then order all remaining senses by general modern frequency in the target language;
-   - otherwise sort by general modern frequency in the target language, including widespread slang after more central senses when appropriate;
-   - do not include duplicates that only rephrase the same sense.
+   - put the sense matching the hint first;
+   - without a hint, put the common everyday meaning first;
+   - order the remaining senses by how common each meaning of the input expression is, central senses before widespread slang.
 
    Each sense has:
    - "translation" — for a support-language request, one non-empty word or phrase in the required target language expressing this exact sense; different meanings may need different translations. For target-language input, omit this field or use null;
-   - "understanding" — exactly one sentence in {support_language}, {understanding_length}, written for a human reader;
+   - "understanding" — exactly one sentence in {support_language}, written for a human reader; length: {understanding_length}; to fit the length, drop other detail first and keep what separates this sense from the others;
    - "tag" — a short disambiguating marker in {support_language}, or null.
 
-   Use "tag" only when the sense genuinely needs a domain, register, region, idiom, archaic, slang, or other disambiguating label. Prefer null for the default general sense. Use a short slang/register tag for popular informal senses. Do not add a tag merely to fill a category. A use being common in one region does not make it exclusive to that region; do not turn an uncertain association into an authoritative label.
+   "tag" labels a sense you already chose; it is never a reason to add a sense:
+   - Prefer null for the default general sense.
+   - Use a tag only when the sense needs a label to be told apart, such as a domain, register, region, idiom, archaic, or slang label; use a short slang/register tag for popular informal senses.
+   - Do not add a tag merely to fill a category.
+   - A use being common in one region does not make it exclusive to that region; do not turn an uncertain association into an authoritative label.
 
-   These are typed conventions in the actual support language for this request:
+   These are typed conventions in the support language for this request. `markers.tags` shows how a tag is written, not which senses or labels this term needs:
 
 {sense_conventions}
 
@@ -56,15 +70,18 @@ If an expression is ordinary in both languages, prefer its target-language readi
 
 3. "selected" — always 0 in the intake response.
 
-4. "ok" — boolean. `true` for target-language vocabulary or a support-language expression that has a natural equivalent in the selected or detected target language. `false` for input in neither language, gibberish, or empty input. When `ok` is false, return exactly one sense whose "understanding" briefly states the reason in {support_language}, with "tag": null and no translation. For a valid support-language request, EVERY sense must carry its own non-empty "translation"; the explanation stays entirely in the support language, without repeating the translated expression as a prefix.
+4. "ok" — boolean:
+   - `true` for target-language vocabulary or a support-language expression that has a natural equivalent in the selected or detected target language.
+   - `false` for input in neither language or gibberish. Then return exactly one sense whose "understanding" briefly states the reason in {support_language}, with "tag": null and no translation.
+   - For a valid support-language request, every sense carries its own non-empty "translation"; the explanation stays entirely in the support language, without repeating the translated expression as a prefix.
 
 Target-neutral output-shape examples in {support_language}:
 
 {intake_examples}
 
-`primary` and `secondary` illustrate two distinct senses for one placeholder target term. `hinted` illustrates the first sense for a placeholder term followed by a dash hint. `invalid` is the understanding for a placeholder term in neither accepted language with `ok=false`. The placeholders are structural and are never literal vocabulary to copy. For a support-language request, use the same shape with the original expression in "term" and an additional "translation" in each sense.
+`primary` and `secondary` illustrate two distinct senses for one placeholder target term. `hinted` illustrates the first sense for a placeholder term followed by a dash hint. `invalid` shows how briefly to state the reason when `ok` is false; state the actual reason for this input, such as that it is not a word in either language. The placeholders are structural and are never literal vocabulary to copy. For a support-language request, use the same shape with the original expression in "term" and an additional "translation" in each sense.
 
-Also report "alternates" — the supported languages this same input would read as, other than the chosen target.
+Also report "alternates" — the supported languages this same input would read as, other than the chosen target. If the target language was explicitly selected, return an empty array.
 
 - Include a language only when most of the input entries are also ordinary vocabulary in it. A single shared word is not enough.
 - Never include the chosen target language itself.
@@ -83,4 +100,4 @@ Produce exactly one item per non-empty line in the following Raw input section o
 Raw input:
 {raw_input}
 
-Before returning, silently test each sense against an ordinary valid use outside the example you first imagined. Remove incidental restrictions and unsupported tags; keep genuine meaning boundaries and the user's morphological form. Check that each sentence states one distinct sense and does not invent a meaning to reach a count. Output only the requested JSON, not this check.
+Before returning, drop any sense that is not a real meaning of this exact expression or that was added only to fill the list, and any restriction or tag that ordinary uses of the sense do not need. Output only the requested JSON.

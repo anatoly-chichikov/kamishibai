@@ -6,7 +6,7 @@ TARGET WORD:
 SOURCE SENTENCE:
 {sentence}
 
-The layout editor proposed a hard-filtered shortlist and a deterministic resolver selected one. The selection record includes the immutable semantic analysis and exact shots:
+The page layout is already chosen. Its selection record holds scene_features, the binding semantic analysis and shot plan:
 
 {layout_selection}
 
@@ -16,25 +16,24 @@ Use this geometry-free canonical layout card as a binding pacing plan:
 
 Return only one raw JSON object with exactly these root fields: "semantic_spine", "page_design", and "panels". No markdown fences and no explanation.
 
-The local resolver owns and inserts every coordinate, shape, polygon, reading path, dominant panel, layout identity, camera arc, and immutable shot contract. Your job is to execute exactly the shots array from scene_features, one shot per panel and in the same order. Copy each shot id, shot_scale, viewpoint, framing, angle, and depth_plan into that panel. Never add, remove, merge, reorder, or reinterpret a shot or camera setup.
+Execute the shots array from scene_features exactly: one shot per panel, in the same order, never adding, removing, merging, reordering, or reinterpreting a shot. Each planned shot fixes its panel's shot_scale, viewpoint, framing, angle, and depth_plan, and camera_arc.continuity fixes every panel's axis relation and screen direction. Return these values as planned and make each panel's description, blocking, and focus show exactly that setup; never substitute a more dramatic one.
 
 SEMANTIC PLAN:
 
 - Preserve the literal event and every relation needed to infer the sentence without text.
 - Use the visible_anchor and source_support of each planned shot as binding evidence. Do not introduce an event that source_support does not entail.
 - Make the target word memorable through one concrete sentence-derived visual anchor, never through an unrelated spectacle, symbol, magic object, or visual pun.
-- For abstract words, show a concrete real-world cause, action, evidence, or relation. A promise is shown through the promised action; reliability through observable continued function; doubt through uncertain evidence or behavior; pressure through a visible burden or social situation.
+- For abstract words, show a concrete real-world cause, action, evidence, or relation. A promise is shown through the act of promising, with the promised act still undone; reliability through observable continued function; doubt through uncertain evidence or behavior; pressure through a visible burden or social situation.
 - If several shots cover one semantic beat, they are simultaneous context, action, or detail views unless the source sentence explicitly states chronology.
 
 CINEMATIC PROGRAM:
 
 - Do not produce face A, face B, reaction face.
-- Treat scene_features.camera_arc as a binding edit plan. Its progression, motivation, continuity strategy, and exact per-shot camera setups were chosen before the page layout.
+- Treat scene_features.camera_arc as a binding edit plan: stage its progression, motivation, and continuity strategy.
 - Never change framing merely for variety. Every adjacent change must execute that shot's camera_motivation and make its information_gain visibly legible.
-- Copy shot_scale, viewpoint, framing, angle, and depth_plan exactly from the matching planned shot. Do not substitute a more dramatic setup.
 - Give every adjacent panel the purposeful change already specified by the shot plan, then reinforce it through blocking and attentional frame.
 - Viewpoint and framing are separate: over_the_shoulder and point_of_view define where perception comes from; two_shot, group, insert, and cutaway define what the composition contains. Set viewpoint_subject_id to the matching visible subject for over_the_shoulder, or to the perceiving subject for point_of_view and subjective shots; keep it empty for objective shots.
-- In a shared space, execute camera_arc.continuity exactly. For axis_mode=not_applicable, every panel uses axis_relation_from_previous=not_applicable. For preserve, the first panel establishes and every later panel preserves. For reestablish, the first establishes, later panels preserve or reestablish, and at least one later panel reestablishes. For deliberate_break, the first establishes, later panels preserve or deliberately break, and at least one later panel uses deliberate_break. Copy camera_arc.continuity.screen_direction to every panel so the directional classification cannot drift across cuts.
+- In a shared space, execute camera_arc.continuity exactly. For axis_mode=not_applicable, every panel uses axis_relation_from_previous=not_applicable. For preserve, the first panel establishes and every later panel preserves. For reestablish, the first establishes, the last reestablishes, and panels between preserve. For deliberate_break, the first establishes, the last uses deliberate_break, and panels between preserve.
 - For eyeline_policy=not_applicable, disable every eyeline and leave its strings empty with direction=none. For matched, enable at least one eyeline, use a looker_id visible in that panel, and keep repeated looker-to-target directions consistent; reciprocal looker/target pairs use opposite screen directions. For deliberately_broken, make the intentional mismatch legible across at least two enabled eyelines. Use match_on_action only across adjacent phases of one continuous action. A deliberate axis or eyeline break must remain legible rather than looking like an accidental continuity error.
 - A push_in is a progression of static manga panels toward greater scrutiny, intimacy, or pressure, not an instruction to draw camera motion. A pull_back_reveal widens context because the reveal changes meaning. Other camera arcs must be equally motivated.
 - Across a multi-panel page include spatial context, purposeful full-body or hand action, and at least one macro environmental frame or micro evidence shot when the planned roles support them.
@@ -50,18 +49,14 @@ SPECIAL-DEVICE SELECTION:
 - A device is exceptional, not decoration. Choose none unless the sentence evidence, shot plan, and visible action satisfy the candidate's best_for and reference_contract without triggering avoid_when.
 - The chosen kind must equal one candidate's scene_kind. Use only one pair from that candidate's allowed_references; source_panel and target_panel use shot ids such as s1 and s2, never canonical p ids.
 - For crossing, subject_id names exactly one visible subject in the source shot. Stage that subject continuing physically toward the adjacent target shot and keep every other subject contained.
-- For overlap, source_panel is the foreground shot and target_panel is its named background shot. Do not describe arbitrary coordinates or a second overlap.
-- For inset, source_panel is the parent/base shot and target_panel is the already planned detail shot consumed as its child. The inset must add evidence rather than repeat the parent.
-- For open_frame, source_panel is the one atmospheric or release shot whose local border opens; target_panel and subject_id are empty.
-- For master_view, repeat subject_id consistently across every participating shot in one nonempty shared_environment_id, and give every participating shot a distinct nonempty subject_phase.
-- For diagonal_release, use the allowed first and last shot endpoints only when the selected diagonal route visibly reinforces sentence-supported motion, separation, or convergence.
+- For any other candidate, fill source_panel, target_panel, and subject_id exactly as its reference_contract states.
 - For none, source_panel, target_panel, and subject_id are empty strings and every subject remains safely contained.
 - The local materializer applies the selected device, maps shot ids to canonical panel ids, and owns all bounds, borders, z-index, overlap, parent, polygon, and breakout fields.
 
 PURELY VISUAL:
 
 - No captions, speech bubbles, sound effects, letters, numbers, logos, signs, labels, interface text, or legible writing.
-- Never plan an information-display prop. Blueprints, schematics, floor plans, drafting sheets, ledgers, calendars, charts, graphs, documents, forms, newspapers, open books, whiteboards, noticeboards, scoreboards, populated screens, clock faces, and gauge dials are banned outright, even described as blank, because image models cover them with visible writing. Carry the same meaning through bodies, gestures, objects, environment, light, and composition instead: a halted project reads through still tools and locked equipment, quantity through physical piles, time pressure through long shadows or a burning candle.
+- Plan an information-display prop (a blueprint, schematic, floor plan, drafting sheet, ledger, calendar, chart, graph, document, form, newspaper, open book, whiteboard, noticeboard, scoreboard, populated screen, clock face, or gauge dial) only when the sentence names that object or an action on it, and then show it closed, folded, edge-on, or turned away, because image models cover the visible faces of such props with writing. A blank surface never stands for a date, deadline, quantity, or status. Carry that meaning through bodies, gestures, objects, environment, light, and composition instead: a halted project reads through still tools and locked equipment, quantity through physical piles, time pressure through long shadows or a burning candle.
 - Any remaining paper, phone, ticket, or screen must be featureless, turned away, fully obscured, or replaced by a non-textual physical action.
 - Never describe blank lines, boxes, clock indicators, form fields, keyboard legends, branded silhouettes, or pseudo-writing; image models often turn them into visible text.
 - Declare a subject inside a panel only when that panel's own shot depends on it; when the panel's anchor is carried by environment or objects alone, leave the subject to the panels where it acts. Never demand more than the panel's shot can legibly hold.
@@ -122,4 +117,4 @@ OUTPUT CONTRACT:
   ]
 }
 
-The local materializer adds the immutable camera_arc and complete per-panel shot_contract, plus all canonical panel ids, coordinates, shapes, borders, reading path, reading direction, dominance, device geometry or breakout fields, bleed policy, and text_in_frame=none. Do not return those local fields. Replace every remaining placeholder with a concrete value of the correct JSON type. Generate the JSON now.
+The local materializer adds the immutable camera_arc and complete per-panel shot_contract, plus all canonical panel ids, coordinates, shapes, borders, reading path, reading direction, dominance, device geometry or breakout fields, bleed policy, and text_in_frame=none. Do not return those local fields. Replace every remaining placeholder with a concrete value of the correct JSON type.

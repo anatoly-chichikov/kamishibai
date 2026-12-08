@@ -4,7 +4,7 @@ The attached image is a mnemonic manga illustration whose scene is associated wi
 
 Judge only localized writing-like or emblematic content visible inside the illustration. Do not infer words from the depicted people, objects, actions, emotions, pictorial symbols, setting, or narrative. Do not invent letters from hatching, speed lines, textures, shading, folds, architecture, or object contours.
 
-Ground every localized observation in evidence with a literal reading when possible, or a short visual description when exact transcription is impossible:
+Ground up to six distinct localized observations in evidence, prohibited kinds before AMBIGUOUS, each with a literal reading when possible, or a short visual description when exact transcription is impossible:
 - WRITING: any visible letter, word, label, caption, logo text, or writing in any language;
 - NUMERAL: any visible digit or written number;
 - MATHEMATICAL_NOTATION: any formula, equation, operator string, plotted formula label, or mathematical notation;
@@ -15,7 +15,7 @@ Ground every localized observation in evidence with a literal reading when possi
 - SYMBOL_OR_EMBLEM: a deliberate applied graphic used as a logo, badge, insignia, transit mark, or brand-like icon, or an isolated glyph intentionally displayed within or on a badge, medallion, patch, placard, or emblem position;
 - AMBIGUOUS: an isolated mark that cannot be distinguished from hatching, texture, motion lines, architecture, or an object contour.
 
-WRITING, NUMERAL, MATHEMATICAL_NOTATION, TECHNICAL_DIAGRAM, PSEUDO_WRITING, DECORATIVE_GLYPH_STRING, INTERFACE_MARK, or SYMBOL_OR_EMBLEM requires REJECT. AMBIGUOUS requires ALLOW for hatching, texture, motion lines, and isolated uncertain marks. Use no evidence only after checking the entire image and finding no localized prohibited content.
+Decide on the whole evidence set: REJECT when at least one item is WRITING, NUMERAL, MATHEMATICAL_NOTATION, TECHNICAL_DIAGRAM, PSEUDO_WRITING, DECORATIVE_GLYPH_STRING, INTERFACE_MARK, or SYMBOL_OR_EMBLEM; otherwise ALLOW. AMBIGUOUS items alone, such as isolated uncertain marks, never cause REJECT. Use no evidence only after checking the entire image and finding no localized prohibited content.
 
 A populated ledger, receipt, form, ruled table, or notebook containing repeated short horizontal strokes, ticks, stamps, circled tallies, row entries, or line-like record marks must be PSEUDO_WRITING even when no character is readable. The printed rules or blank grid alone are not writing; the localized marks filling its rows or cells are. Never dismiss a populated record surface as table structure, hatching, texture, or an empty document.
 

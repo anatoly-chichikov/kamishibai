@@ -139,12 +139,12 @@ fn production_composer_flattens_wire_continuity_without_weakening_the_scene_cont
     Ok(())
 }
 
-/// Production registry caches isolate action-preserving picture compression.
+/// Production registry caches isolate the revised scene and judge prompts.
 #[test]
-fn production_registry_uses_the_version_fifty_eight_visual_revision() {
+fn production_registry_uses_the_version_fifty_nine_visual_revision() {
     assert_eq!(
         assets::visual_revision(),
-        "07f78a65b8de30216b8d0ba7afed68a07c3a2f97efad19c5d02c85570d8caa16",
+        "7af429ca9fbf193469b715aca4707bdfdde09f6f68c1dcdeb332fd55503a3323",
         "production registry visual revision drifted without a policy-version change"
     );
 }
@@ -185,7 +185,7 @@ fn picture_recall_prompt_separates_visible_writing_from_intended_meaning() {
                 && prompt.contains("{fragment_example}")
                 && !prompt.contains("RUN in RUNWAY")
                 && !prompt.contains("visible BEFORE LUNCH"),
-            prompt.contains("two consecutive content-bearing words"),
+            prompt.contains("two or more consecutive words of the hidden target sentence, at least one of them a content word"),
             prompt.contains("plausible competing target-language answer"),
             prompt.contains("hatching, speed lines, textures, architecture")
                 && prompt.contains("Pseudo-writing and decorative glyph strings"),
@@ -195,7 +195,7 @@ fn picture_recall_prompt_separates_visible_writing_from_intended_meaning() {
                 && prompt.contains("PSEUDO_WRITING")
                 && prompt.contains("DECORATIVE_GLYPH_STRING")
                 && prompt.contains("AMBIGUOUS_MARK")
-                && prompt.contains("separate from the semantic recall decision"),
+                && prompt.contains("literal_writing_present stays separate from the semantic decision"),
             prompt.contains("populated ledger, receipt, form, ruled table, or notebook")
                 && prompt.contains("repeated short horizontal strokes")
                 && prompt.contains("must be PSEUDO_WRITING"),
@@ -239,7 +239,7 @@ fn picture_recall_prompt_separates_visible_writing_from_intended_meaning() {
                 && prompt.contains("same nonempty subject id")
                 && prompt.contains("different person, animal, or acting object")
                 && prompt.contains("substitution of another declared subject")
-                && prompt.contains("distinct required subject ids are collapsed or swapped")
+                && prompt.contains("distinct required subject ids collapse or swap")
                 && prompt.contains("camera angle, framing, pose, ordinary clothing variation")
                 && prompt.contains(
                     "Intended changes in action, emotion, or narrative beat by the same identifiable subject are allowed"
@@ -282,8 +282,8 @@ fn picture_literal_zoom_prompt_keeps_the_one_request_crop_contract() {
                 && !prompt.contains("{focus_example}")
                 && !prompt.contains("{fragment_example}"),
             prompt.contains("distant signs, information boards, documents")
-                && prompt.contains("multiple organized short horizontal rows")
-                && prompt.contains("PSEUDO_WRITING"),
+                && prompt.contains("A sign, board, ledger, receipt, form, ruled table, or notebook containing repeated short horizontal strokes")
+                && prompt.contains("is PSEUDO_WRITING even when no character is readable"),
             prompt.contains("TECHNICAL_DIAGRAM")
                 && prompt.contains("blueprint, floor plan, drafting or engineering plan"),
             prompt.contains("deliberate logo, badge, insignia, transit mark, or brand-like icon")
@@ -365,7 +365,9 @@ fn picture_text_prompt_rejects_all_grounded_writing_like_content() {
             prompt.contains("pseudo-writing"),
             prompt.contains("decorative glyph string"),
             prompt.contains("interface mark"),
-            prompt.contains("AMBIGUOUS requires ALLOW") && prompt.contains("hatching, texture"),
+            prompt.contains("AMBIGUOUS items alone, such as isolated uncertain marks, never cause REJECT")
+                && prompt.contains("otherwise ALLOW")
+                && prompt.contains("cannot be distinguished from hatching, texture, motion lines, architecture, or an object contour"),
             prompt.contains("populated ledger, receipt, form, ruled table, or notebook")
                 && prompt.contains("repeated short horizontal strokes")
                 && prompt.contains("must be PSEUDO_WRITING"),
@@ -451,8 +453,9 @@ fn production_registry_prompt_separates_semantic_beats_from_shots() {
 fn production_registry_prompt_allows_four_views_of_fewer_semantic_beats() {
     let prompt = include_str!("../assets/layout_features_prompt.txt");
     assert!(
-        prompt.contains("semantic_beat_count does not cap panel_count")
-            && prompt.contains("setting, operator or subject, mechanism in action"),
+        prompt.contains("Select the highest count whose added view still shows distinct sentence-grounded information")
+            && prompt.contains("Generic four-shot example")
+            && prompt.contains("These may be simultaneous or adjacent phases of the stated action"),
         "registry prompt still collapses a rich process into one shot per semantic beat"
     );
 }
@@ -466,9 +469,9 @@ fn production_registry_prompt_requires_ordered_coverage_audit() {
             "coverage_audit contains exactly four entries ordered by panel_count 1, 2, 3, 4"
         ) && prompt.contains("Every lower count is insufficient")
             && prompt.contains("Every higher count is redundant_or_unsupported")
-            && prompt.contains("Evaluate the fourth candidate as seriously as the first three")
-            && prompt.contains("a wide setting/operator view")
-            && prompt.contains("the observable stable result"),
+            && prompt.contains("Test the fourth view as fully as the first three: name the specific candidate and check its source support")
+            && prompt.contains("a wide actor/context view at the access area")
+            && prompt.contains("the pipe beneath the plate as the opening exposes it"),
         "registry prompt does not force a grounded four-count coverage decision"
     );
 }
@@ -478,10 +481,11 @@ fn production_registry_prompt_requires_ordered_coverage_audit() {
 fn production_registry_prompt_audits_compound_and_non_textual_coverage() {
     let prompt = include_str!("../assets/layout_features_prompt.txt");
     assert!(
-        prompt.contains("inspect every selected visible_anchor for compound coverage")
+        prompt.contains("if one candidate visible_anchor combines subjects, actions, evidence, purposes, or views at distinct scales, audit each grounded function as its own candidate view")
             && prompt.contains("A close evidence or mechanism detail is not redundant")
-            && prompt
-                .contains("an actor, a purposeful process, an obstacle or operating condition")
+            && prompt.contains("a wide actor/context view")
+            && prompt.contains("their visible effort and opening action")
+            && prompt.contains("a close obstacle detail showing the jammed contact point without text")
             && prompt.contains("Explicitly audit non-textual evidence")
             && prompt
                 .contains("technicians open a jammed access plate to inspect the pipe beneath it")
@@ -594,6 +598,19 @@ fn production_registry_composer_selects_operational_special_devices() {
         .and_then(serde_json::Value::as_array)
         .expect("invariant: composer device enum must be an array");
     let prompt = include_str!("../assets/layout_scene_prompt.txt");
+    let registry = serde_json::from_str::<serde_json::Value>(include_str!(
+        "../assets/device_registry_v3.json"
+    ))
+    .expect("invariant: embedded device registry must decode");
+    let inset = registry["devices"]
+        .as_array()
+        .and_then(|devices| {
+            devices
+                .iter()
+                .find(|device| device["scene_kind"] == "inset")
+        })
+        .and_then(|device| device["reference_contract"].as_str())
+        .expect("invariant: inset has a reference contract");
     assert_eq!(
         (
             kinds,
@@ -601,8 +618,10 @@ fn production_registry_composer_selects_operational_special_devices() {
             prompt.contains("locally qualified for automatic production selection"),
             prompt.contains("source_panel and target_panel use shot ids"),
             prompt.contains("The local materializer applies the selected device"),
-            prompt.contains("source_panel is the parent/base shot")
-                && !prompt.contains("source_panel is the larger parent shot"),
+            prompt.contains("fill source_panel, target_panel, and subject_id exactly as its reference_contract states")
+                && inset.contains("source_panel is the parent shot id; target_panel is the existing detail shot id")
+                && !prompt.contains("source_panel is the larger parent shot")
+                && !inset.contains("larger parent"),
         ),
         (
             &vec![
