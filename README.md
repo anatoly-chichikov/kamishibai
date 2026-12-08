@@ -73,4 +73,3 @@ It prints the full instructions for agents, matched to your installed version. T
 
 - **Your own sentences.** Write the cards as [a JSON file](docs/cards-json.md) and open it with `kamishibai cards.json`. kamishibai adds the audio and the picture.
 - **31 languages, in any pair.** <details><summary>See the list</summary>English, Chinese, Spanish, Japanese, French, German, Korean, Russian, Italian, Portuguese, Hindi, Arabic, Turkish, Polish, Ukrainian, Indonesian, Vietnamese, Thai, Greek, Hebrew, Dutch, Czech, Serbian (Latin script), Georgian, Eastern Armenian, Iranian Persian, Swedish, Romanian, Hungarian, Finnish, and Latin (Classical pronunciation).</details>
-- **Your Anki history.** `kamishibai export` saves the Anki decks you choose, with their review history, as one file for the [Kamishibai web app](https://app.kamishibai.io/import). If you press Ctrl+C while it saves, kamishibai tells you how it ended: `export cancelled, nothing saved` or `saved <path>`.
