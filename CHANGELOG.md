@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.0
+
+- Reworked vocabulary, explanation, scene, and image-review prompts, with a new visual cache revision for future generation.
+
 ## 1.19.1
 
 - Escape vocabulary text in Anki decks while preserving note GUIDs for reimports.

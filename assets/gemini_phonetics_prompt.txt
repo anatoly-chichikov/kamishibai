@@ -2,6 +2,21 @@ Verify only the two IPA fields of this vocabulary card. The language, spelling, 
 
 {input_json}
 
-Check the pronunciation of the exact term in the selected sense, then align the sentence transcription with every exact written word. Check lexical stress and the stress of the inflected form independently for each word. Keep the sentence's actual word forms; do not add, omit or replace a segment because a more familiar word comes to mind. Treat the supplied IPA as an untrusted proposal, not pronunciation evidence. Distinguish spelling from sound: a written letter is not evidence that its lookalike IPA symbol is correct. Use ordinary standard pronunciation of the target language, not a contact-language pronunciation or a learner accent. Preserve valid broad IPA conventions and a consistent ordinary standard dialect; do not revise merely to impose narrower phonetic detail or your stylistic preference. Correct substantive stress, segment and word-form errors. If both fields are already correct, return them unchanged.
+`reviewed_senses` describe the meanings in the language used for the learner's explanations, which is not `target_language`; `selected` is the index of the sense to pronounce.
 
-Return exactly one JSON object with two nonempty string fields, pronunciation and transcription. No slashes, brackets, explanations, markdown or other fields. Never return a revised word, sentence, translation, meaning or description.
+What to check:
+- The pronunciation of the exact term in the selected sense.
+- The sentence transcription, aligned with every exact written word. Keep the sentence's actual word forms; do not add, omit or replace a segment because a more familiar word comes to mind.
+- If the language has lexical stress, the stress of each word in the form actually written, not in its dictionary form.
+
+How to judge:
+- Treat the supplied IPA as an untrusted proposal, not pronunciation evidence.
+- Distinguish spelling from sound: a written letter is not evidence that its lookalike IPA symbol is correct.
+- Use ordinary standard pronunciation of the target language, not a contact-language pronunciation or a learner accent. If the supplied IPA consistently follows one standard variety of the language, keep that variety and correct only errors within it.
+- Preserve valid broad IPA conventions; do not revise merely to impose narrower phonetic detail or your stylistic preference.
+- Correct substantive stress, segment and word-form errors.
+- If both fields are already correct, return them unchanged.
+
+Return exactly one JSON object with two nonempty string fields, pronunciation and transcription, and no other fields or markdown.
+- Each value is plain IPA, without slashes, brackets, or explanations.
+- Never return a revised word, sentence, translation, meaning or description.

@@ -349,7 +349,7 @@ fn target_instruction(
         LearningTarget::Detect => {
             let history = recent_learning_languages(raw, known, catalog);
             let mut instruction = String::from(
-                "Choose exactly one dominant target language from vocabulary outside the support language in the full batch. One non-trivial foreign-language item is enough to fix the destination, even when support-language entries are the majority. Translate the support-language entries into that destination and set used_recent_language to false. Foreign-language vocabulary in the full batch always takes priority over this history, even when that vocabulary is in a different language from the most recent choice. Never use a support-language-only chunk to ignore foreign vocabulary elsewhere in the full batch.",
+                "No target language is selected. Choose exactly one dominant target language from the full batch:\n- Take it from vocabulary outside the support language. One non-trivial foreign-language item is enough to fix it, even when support-language entries are the majority.\n- Never use a support-language-only chunk to ignore foreign vocabulary elsewhere in the full batch.\n- Never choose the support language as the target.\n- When foreign vocabulary fixes the target, translate the support-language entries into it and set used_recent_language to false.",
             );
             if let Some(latest) = history.first() {
                 let earlier = history
@@ -359,12 +359,12 @@ fn target_instruction(
                     .collect::<Result<Vec<_>>>()?;
                 let latest = format!("{latest} ({})", catalog.item(latest)?.prompt);
                 instruction.push_str(&format!(
-                    "\nMost recently selected learning language: {}\nEarlier selected learning languages, newest first: {}\nThis history describes the user's recent study choices; it is not an explicit target for this batch. ONLY if all meaningful vocabulary in the full batch is in the support language and there is no foreign-language vocabulary anywhere in it, translate into the most recently selected learning language as a proposal. In that case return its code as target_lang, used_recent_language: true, needs_learning_language: false, and alternates: []; generate the full understanding and translations now so the user can confirm the proposal without another request. Never choose an older history entry. Any foreign-language vocabulary disables this fallback entirely and must determine the target instead.",
+                    "\nMost recently selected learning language: {}\nEarlier selected learning languages, newest first: {}\nThis history describes the user's recent study choices; it is not an explicit target for this batch:\n- Foreign-language vocabulary in the full batch always takes priority over this history, even when that vocabulary is in a different language from the most recent choice.\n- Only if all meaningful vocabulary in the full batch is in the support language, translate into the most recently selected learning language as a proposal: return its code as target_lang, used_recent_language: true, needs_learning_language: false, and alternates: [], and generate the full understanding and translations now so the user can confirm the proposal without another request.\n- Never choose an older history entry.",
                     latest,
                     if earlier.is_empty() { String::from("none") } else { earlier.join(", ") }
                 ));
             } else {
-                instruction.push_str("\nThere is no previously selected learning language. If no destination can be inferred, set needs_learning_language to true and used_recent_language to false instead of guessing.");
+                instruction.push_str("\nThere is no previously selected learning language. If no target language can be inferred, for example because the whole batch is in the support language, do not guess: return {\"target_lang\":\"\",\"needs_learning_language\":true,\"used_recent_language\":false,\"alternates\":[],\"items\":[]} so the app can ask which language to translate into.");
             }
             Ok(instruction)
         }

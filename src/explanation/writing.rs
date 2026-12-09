@@ -151,7 +151,7 @@ impl Task {
             serde_json::to_string_pretty(&self.input)?
         );
         if let Some((parts, language)) = review {
-            prompt.push_str(&format!("\n\nRead the card as it will appear to the learner. Say each displayed line aloud before editing the JSON. If a list puts unlike things after the same dash, keep just one natural completion. If a sentence about how to say a phrase has no natural subject or verb in the reader language, show the phrase directly. Preserve who acts and whether the action is complete in both translations.\n{}",
+            prompt.push_str(&format!("\n\nRead the card as it will appear to the learner. If a list puts unlike things after the same dash, keep just one natural completion. If a sentence about how to say a phrase has no natural subject or verb in the reader language, show the phrase directly. Preserve who acts and whether the action is complete in every example translation.\n{}",
                 super::compose(parts, language)));
             if self.input.card.senses.len() > 1 {
                 let rows: Vec<_> = self.input.card.senses.iter().filter_map(|sense| {
@@ -320,7 +320,7 @@ fn substitutions(language: &Language, reviewed: bool, editor: bool) -> Vec<(&'st
             .collect::<Vec<_>>();
         let (lines, from) = if reviewed {
             (
-                "- The card gives the meanings in \"senses\", in their order: the learner has reviewed this list, and the first sense is the one the card teaches. Write exactly one line for each sense, in the same order, none dropped, none merged with another and none added.",
+                "- The card gives the meanings in \"senses\", in their order: the learner has reviewed this list, and the first sense is the one the card teaches. Write exactly one line for each sense, in the same order, none dropped, none merged with another and none added. With five senses, \"literal\" stays \"\": the list holds five lines at most.",
                 "- \"from\" is the number of the sense this line stands for, as it is given in \"senses\": \"1\" for the first line, \"2\" for the second and so on.",
             )
         } else {
@@ -600,7 +600,7 @@ mod tests {
                     "I had the roof repaired last week.",
                     "He is a bright kid with plenty of ideas.",
                     "She taught French for ten years.",
-                    "He has a deep understanding of local history.",
+                    "Good doctors need a deep understanding of people.",
                     "Those two players are dark horses.",
                     "The museum admits visitors with tickets.",
                     "Both men are her kin.",

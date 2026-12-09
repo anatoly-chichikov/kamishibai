@@ -19,24 +19,24 @@ Already shown senses:
 User request:
 {user_request}
 
-The shown senses are already available on screen. Treat this request as a search for real meanings the list missed:
-- a meaning restricted to one narrow domain;
-- a meaning restricted by register or style;
-- a well-known informal sense that is popular enough to be useful, even if it is not the strict formal default;
-- idiomatic use, especially only inside a set expression;
-- an archaic or regional use;
-- a rare part-of-speech choice.
+The shown senses are already available on screen. Return only new senses that answer the user's request:
+- If the request names or describes a meaning, return that meaning when this exact term has it.
+- If the request only asks for more, return real meanings of this exact term that the list missed. They may be narrow-domain, register-bound, informal, idiomatic, archaic, regional, or rare part-of-speech uses; include one only if you are sure the term is used that way.
 
-Return up to 3 new senses that match the user's request and do not duplicate any shown sense. Append-style order is fine: the most relevant new sense first.
+Return at most 3 new senses, and no more than 6 minus the number of shown senses. Do not duplicate any shown sense. Put the sense closest to the request first.
 
 Each sense has:
 - "translation" — when this is a support-language request, one non-empty natural equivalent in {target_language} for this exact intended meaning; otherwise omit it or use null;
-- "understanding" — exactly one sentence in {support_language}, {understanding_length}, written for a human reader;
+- "understanding" — exactly one sentence in {support_language}, written for a human reader; length: {understanding_length}; to fit the length, drop other detail first and keep what separates this sense from the others;
 - "tag" — a short disambiguating marker in {support_language}, or null.
 
-Use "tag" only when the sense genuinely needs a domain, register, region, idiom, archaic, slang, or other disambiguating label. Prefer null for a general sense. Do not add a tag merely to fill a category. A use being common in one region does not make it exclusive to that region; do not turn an uncertain association into an authoritative label.
+"tag" labels a sense you already chose; it is never a reason to add a sense:
+- Prefer null for a general sense.
+- Use a tag only when the sense needs a label to be told apart, such as a domain, register, region, idiom, archaic, or slang label.
+- Do not add a tag merely to fill a category.
+- A use being common in one region does not make it exclusive to that region; do not turn an uncertain association into an authoritative label.
 
-These are typed conventions in the actual support language for this request:
+These are typed conventions in the support language for this request. `markers.tags` shows how a tag is written, not which senses or labels this term needs:
 
 {sense_conventions}
 
@@ -54,12 +54,16 @@ Use these localized message examples:
 
 {sense_message_examples}
 
-If the user's request is already covered by one of the shown senses, return an empty "senses" array and use the `listed` message shape. For target-language vocabulary, if the requested meaning does not exist in {target_language}, return an empty "senses" array and use the `absent` message shape. For a support-language request, supply a natural equivalent for a real meaning of the original expression, even when it needs a different target-language word or a short phrase; return no senses only if the requested meaning is not real or is already covered.
+When no new sense qualifies, return an empty "senses" array and put one short sentence in {support_language} in "message", written like the matching example:
+- `listed` — a shown sense already covers the request.
+- `absent` — this exact term does not have the requested meaning; for a support-language request, the original expression does not have it.
+For a support-language request, a real meaning of the original expression is never `absent` just because it needs a different target-language word or a short phrase: return it with that translation.
+When you return senses, "message" is null.
 
-Before returning, silently test each proposed sense against an ordinary valid use outside the example you first imagined. Remove incidental restrictions and unsupported tags. Return fewer senses, including none, rather than inventing a narrow use to fill the list. Check that every addition is a real meaning of this exact term and is not already covered. Output only the requested JSON, not this check.
+Before returning, drop any new sense that is already covered, is not a real meaning of this exact term, or does not answer the request, and any restriction or tag that ordinary uses do not need. Returning no senses is fine.
 
-Return only JSON with this shape, no prose, no code fences:
+Return only JSON in one of these shapes, no prose, no code fences:
 
-{"senses":[{"translation":null,"understanding":"<one sentence in the support language>","tag":"<short localized tag>"}],"message":null}
+{"senses":[{"translation":"<target-language expression for a support-language request, otherwise null>","understanding":"<one sentence in the support language>","tag":null}],"message":null}
 
-For a support-language request replace translation:null with the actual non-empty target-language expression in every new sense. For target-language vocabulary keep it null or omit it.
+{"senses":[],"message":"<one short sentence in the support language>"}
