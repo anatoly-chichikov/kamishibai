@@ -2,10 +2,13 @@
 
 use crate::session::{CostRecord, GenerationCost};
 
+use super::profile::{HELIUM_MODEL, NANO_BANANA_3_MODEL};
 use super::protocol::UsageMetadata;
 
-const GEMINI_3_8_FLASH_INPUT_NANOS: u64 = 750;
-const GEMINI_3_8_FLASH_OUTPUT_NANOS: u64 = 3_750;
+const GEMINI_HELIUM_INPUT_NANOS: u64 = 1_500;
+const GEMINI_HELIUM_OUTPUT_NANOS: u64 = 7_500;
+const GEMINI_3_8_FLASH_INPUT_NANOS: u64 = 1_500;
+const GEMINI_3_8_FLASH_OUTPUT_NANOS: u64 = 7_500;
 const GEMINI_3_7_FLASH_INPUT_NANOS: u64 = 750;
 const GEMINI_3_7_FLASH_OUTPUT_NANOS: u64 = 3_750;
 const GEMINI_3_6_FLASH_INPUT_NANOS: u64 = 1_500;
@@ -19,16 +22,16 @@ const GEMINI_2_5_FLASH_LITE_OUTPUT_NANOS: u64 = 400;
 const GEMINI_3_1_FLASH_IMAGE_INPUT_NANOS: u64 = 500;
 const GEMINI_3_1_FLASH_IMAGE_OUTPUT_NANOS: u64 = 60_000;
 const GEMINI_3_1_FLASH_IMAGE_THINKING_NANOS: u64 = 3_000;
-const GEMINI_NANO_BANANA_2_1_INPUT_NANOS: u64 = 1_500;
-const GEMINI_NANO_BANANA_2_1_OUTPUT_NANOS: u64 = 30_000;
-const GEMINI_NANO_BANANA_2_1_THINKING_NANOS: u64 = 7_500;
+const GEMINI_NANO_BANANA_INPUT_NANOS: u64 = 1_500;
+const GEMINI_NANO_BANANA_OUTPUT_NANOS: u64 = 30_000;
+const GEMINI_NANO_BANANA_THINKING_NANOS: u64 = 7_500;
 const GEMINI_3_1_FLASH_TTS_INPUT_NANOS: u64 = 1_000;
 const GEMINI_3_1_FLASH_TTS_OUTPUT_NANOS: u64 = 20_000;
 const GEMINI_3_8_FLASH_TTS_INPUT_NANOS: u64 = 1_000;
 const GEMINI_3_8_FLASH_TTS_OUTPUT_NANOS: u64 = 18_000;
 const GEMINI_3_8_FLASH_LITE_TTS_INPUT_NANOS: u64 = 1_000;
 const GEMINI_3_8_FLASH_LITE_TTS_OUTPUT_NANOS: u64 = 12_000;
-const GEMINI_3_8_TTS_PROMOTION_END_UTC: i64 = 1_798_761_600;
+const GEMINI_3_8_PROMOTION_END_UTC: i64 = 1_798_761_600;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Rates {
@@ -102,16 +105,21 @@ fn output_tokens(usage: &UsageMetadata) -> u64 {
 }
 
 fn rates(model: &str, timestamp: i64) -> Option<Rates> {
-    let discount = if timestamp < GEMINI_3_8_TTS_PROMOTION_END_UTC {
+    let discount = if timestamp < GEMINI_3_8_PROMOTION_END_UTC {
         2
     } else {
         1
     };
     Some(match model {
+        HELIUM_MODEL => Rates {
+            input_nanos: GEMINI_HELIUM_INPUT_NANOS,
+            output_nanos: GEMINI_HELIUM_OUTPUT_NANOS,
+            thinking_nanos: GEMINI_HELIUM_OUTPUT_NANOS,
+        },
         "gemini-3.8-flash" => Rates {
-            input_nanos: GEMINI_3_8_FLASH_INPUT_NANOS,
-            output_nanos: GEMINI_3_8_FLASH_OUTPUT_NANOS,
-            thinking_nanos: GEMINI_3_8_FLASH_OUTPUT_NANOS,
+            input_nanos: GEMINI_3_8_FLASH_INPUT_NANOS / discount,
+            output_nanos: GEMINI_3_8_FLASH_OUTPUT_NANOS / discount,
+            thinking_nanos: GEMINI_3_8_FLASH_OUTPUT_NANOS / discount,
         },
         "gemini-3.7-flash" => Rates {
             input_nanos: GEMINI_3_7_FLASH_INPUT_NANOS,
@@ -143,10 +151,10 @@ fn rates(model: &str, timestamp: i64) -> Option<Rates> {
             output_nanos: GEMINI_3_1_FLASH_IMAGE_OUTPUT_NANOS,
             thinking_nanos: GEMINI_3_1_FLASH_IMAGE_THINKING_NANOS,
         },
-        "gemini-nano-banana-2.1" => Rates {
-            input_nanos: GEMINI_NANO_BANANA_2_1_INPUT_NANOS,
-            output_nanos: GEMINI_NANO_BANANA_2_1_OUTPUT_NANOS,
-            thinking_nanos: GEMINI_NANO_BANANA_2_1_THINKING_NANOS,
+        "gemini-nano-banana-2.1" | NANO_BANANA_3_MODEL => Rates {
+            input_nanos: GEMINI_NANO_BANANA_INPUT_NANOS,
+            output_nanos: GEMINI_NANO_BANANA_OUTPUT_NANOS,
+            thinking_nanos: GEMINI_NANO_BANANA_THINKING_NANOS,
         },
         "gemini-3.1-flash-tts-preview" => Rates {
             input_nanos: GEMINI_3_1_FLASH_TTS_INPUT_NANOS,

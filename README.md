@@ -53,6 +53,8 @@ See a finished English-to-French deck: [PDF](docs/samples/fr-en.pdf), [Anki deck
 
 The first run asks for your language and a [Gemini API key](https://aistudio.google.com/apikey). Google bills the requests to that key. See [costs and privacy](https://kamishibai.io/faq/).
 
+Kamishibai uses Gemini Helium to write cards and check illustrations, Nano Banana 3 to draw them, and Gemini 3.8 Flash TTS to read the example sentences aloud.
+
 ## Reliability and control
 
 kamishibai works to make every picture fit its sentence. AI judges check the pictures, and it has up to four tries to get each one right.

@@ -31,7 +31,7 @@ use crate::session::{
 
 use super::codec::{decode, encode};
 use super::cost::priced;
-use super::profile::{GeminiProfile, GenerationStage};
+use super::profile::{GeminiProfile, GenerationStage, HELIUM_MODEL, NANO_BANANA_3_MODEL};
 use super::prompts::{
     recent_learning_languages, render_bulk_prompt, render_card_meta_prompt, render_card_prompt,
     render_intake_prompt, render_phonetics_prompt,
@@ -62,8 +62,6 @@ fn catalog_url(base: &str) -> String {
     format!("{base}{separator}pageSize=1000")
 }
 
-#[cfg(test)]
-const TEXT_MODEL: &str = "gemini-3.8-flash";
 /// Output ceiling for one intake chunk.
 ///
 /// Twenty words of the worst-case polysemous shape bill about 11.4k tokens, so
@@ -728,7 +726,7 @@ where
         )
     }
 
-    /// Build the rich card meta for one term using the Flash text model.
+    /// Build the rich card metadata for one term using the configured text model.
     pub fn generate_card_meta(
         &self,
         term: &str,
@@ -1210,12 +1208,26 @@ where
         })
     }
 
+    fn request_gemini_stage(
+        &self,
+        stage: GenerationStage,
+        request: Request,
+    ) -> Result<MeteredResponse> {
+        let model = self.profile.model(stage);
+        let request = match (stage, model) {
+            (GenerationStage::Intake | GenerationStage::Senses, HELIUM_MODEL)
+            | (GenerationStage::Picture, NANO_BANANA_3_MODEL) => {
+                request.with_thinking_level(ThinkingLevel::Medium)
+            }
+            _ => request,
+        };
+        self.request_metered(model, &request)
+    }
+
     fn request_stage(&self, stage: GenerationStage, request: &Request) -> Result<MeteredResponse> {
         let request = request.with_prompt(|prompt| self.profile.render(stage, prompt))?;
         match &self.backend {
-            ModelBackend::Gemini { .. } => {
-                self.request_metered(self.profile.model(stage), &request)
-            }
+            ModelBackend::Gemini { .. } => self.request_gemini_stage(stage, request),
             ModelBackend::External(provider) => {
                 let (output, cost) = provider.generate(request.external(stage)?)?.into_parts();
                 Ok(MeteredResponse {
@@ -1234,7 +1246,7 @@ where
         let request = request.with_prompt(|prompt| self.profile.render(stage, prompt))?;
         match &self.backend {
             ModelBackend::Gemini { .. } => self
-                .request_metered(self.profile.model(stage), &request)
+                .request_gemini_stage(stage, request)
                 .map_err(Into::into),
             ModelBackend::External(provider) => {
                 let (output, cost) = provider

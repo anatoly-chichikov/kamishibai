@@ -18,6 +18,13 @@ pub(super) struct Request {
 }
 
 impl Request {
+    /// Set the thinking level while retaining any existing generation options.
+    pub(super) fn with_thinking_level(mut self, level: ThinkingLevel) -> Self {
+        let config = self.generation_config.take().unwrap_or_default();
+        self.generation_config = Some(config.with_thinking_level(level));
+        self
+    }
+
     /// Preserve the exact spoken text separately from pronunciation instructions.
     pub(super) fn with_speech_text(mut self, text: &str) -> Self {
         self.speech_text = Some(String::from(text));
@@ -248,7 +255,7 @@ struct RequestInlineData {
     data: String,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
 pub(super) struct GenerationConfig {
     #[serde(rename = "responseModalities", skip_serializing_if = "Option::is_none")]
     response_modalities: Option<Vec<String>>,
@@ -451,7 +458,7 @@ impl GenerationConfig {
         })
     }
 
-    /// Return this configuration with one Gemini 3 thinking level.
+    /// Return this configuration with an explicit Gemini thinking level.
     #[must_use]
     pub(super) fn with_thinking_level(mut self, level: ThinkingLevel) -> Self {
         self.thinking_config = Some(ThinkingConfig {
@@ -469,7 +476,7 @@ impl GenerationConfig {
     }
 }
 
-/// One explicit Gemini 3.8 Flash thinking level used by text generation.
+/// Thinking levels used by the built-in Gemini generation stages.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub(super) enum ThinkingLevel {
