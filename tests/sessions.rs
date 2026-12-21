@@ -863,7 +863,7 @@ fn concurrent_sessions_share_one_meta_and_sound_request_with_exact_costs() {
             2,
             1,
             Some(4),
-            Some(136_500),
+            Some(273_000),
             Some(1),
             Some(expected_sound),
         ),

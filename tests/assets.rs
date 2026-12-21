@@ -139,12 +139,12 @@ fn production_composer_flattens_wire_continuity_without_weakening_the_scene_cont
     Ok(())
 }
 
-/// Production registry caches isolate the revised scene and judge prompts.
+/// Production registry caches isolate the current scene and image models.
 #[test]
-fn production_registry_uses_the_version_fifty_nine_visual_revision() {
+fn production_registry_uses_the_version_sixty_visual_revision() {
     assert_eq!(
         assets::visual_revision(),
-        "7af429ca9fbf193469b715aca4707bdfdde09f6f68c1dcdeb332fd55503a3323",
+        "8745dfb932187321b957aa075327e1444cd9007e404a422c5ab20de540a71ec1",
         "production registry visual revision drifted without a policy-version change"
     );
 }
