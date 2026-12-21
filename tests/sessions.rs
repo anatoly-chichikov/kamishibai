@@ -1077,6 +1077,61 @@ fn a_run_with_one_unbuildable_card_publishes_partial() {
 }
 
 #[test]
+fn failed_regeneration_cannot_redraw_a_completed_release_120_card() {
+    let cache = TempDir::new().expect("cache tempdir");
+    let out = TempDir::new().expect("output tempdir");
+    understood_session(cache.path(), out.path(), "upgrade", TWO_CARDS_JSON);
+    let complete = cell_of(cache.path(), "canard");
+    let incomplete = cell_of(cache.path(), "lanterne");
+    seed_artifacts(&complete);
+    seed_visual_artifacts(&incomplete);
+    cli_at(cache.path(), &failing_gemini())
+        .args(["generate", "upgrade", "--wait"])
+        .timeout(Duration::from_secs(120))
+        .assert()
+        .success();
+    let current = complete.join(VISUAL_DIRECTORY).join(visual_revision());
+    let previous = complete
+        .join(VISUAL_DIRECTORY)
+        .join("7af429ca9fbf193469b715aca4707bdfdde09f6f68c1dcdeb332fd55503a3323");
+    let picture = fs::read(current.join("picture.jpg")).expect("the published picture must read");
+    fs::rename(&current, &previous).expect("the completed card must use the 1.20 visual revision");
+    let before = json_stdout(cli(cache.path()).args(["status", "upgrade", "--json"]));
+    let (gemini, calls) = metered_generation_gemini(incomplete);
+    let retry = cli_at(cache.path(), &gemini)
+        .args(["regenerate", "upgrade", "--failed", "--wait", "--json"])
+        .timeout(Duration::from_secs(120))
+        .output()
+        .expect("the failed-card retry must run");
+    let after = json_stdout(cli(cache.path()).args(["status", "upgrade", "--json"]));
+    assert_eq!(
+        (
+            before["phase"].as_str(),
+            card_named(&before, "canard")["artifacts"]["picture"].as_bool(),
+            retry.status.success(),
+            after["phase"].as_str(),
+            card_named(&after, "lanterne")["artifacts"]["picture"].as_bool(),
+            calls.meta.load(Ordering::SeqCst),
+            calls.sound.load(Ordering::SeqCst),
+            current.join("scene.json").exists(),
+            fs::read(previous.join("picture.jpg")).is_ok_and(|cached| cached == picture),
+        ),
+        (
+            Some("partial"),
+            Some(true),
+            true,
+            Some("published"),
+            Some(true),
+            0,
+            1,
+            false,
+            true,
+        ),
+        "retrying the failed card spent requests on its completed 1.20 companion or lost its picture"
+    );
+}
+
+#[test]
 fn concurrent_edits_to_different_cards_both_survive() {
     use std::process::{Command as Process, Stdio};
     let cache = TempDir::new().expect("cache tempdir");

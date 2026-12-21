@@ -196,6 +196,30 @@ mod tests {
     }
 
     #[test]
+    fn helium_cache_usage_cannot_charge_cached_tokens_at_the_full_input_rate() {
+        let usage: UsageMetadata = serde_json::from_value(serde_json::json!({
+            "promptTokenCount": 5487,
+            "cachedContentTokenCount": 3430,
+            "candidatesTokenCount": 1424,
+            "thoughtsTokenCount": 954,
+            "totalTokenCount": 7865
+        }))
+        .expect("the recorded usage must decode");
+        assert_eq!(
+            priced(HELIUM_MODEL, Some(&usage)),
+            CostRecord::new(
+                HELIUM_MODEL,
+                1,
+                5487,
+                2378,
+                7865,
+                GenerationCost::from_nanos(21_177_750),
+            ),
+            "Helium lost input tokens or billed cache hits at the uncached input rate"
+        );
+    }
+
+    #[test]
     fn helium_usage_includes_input_output_and_thinking_at_standard_rates() {
         let usage = UsageMetadata {
             prompt_token_count: 137,
