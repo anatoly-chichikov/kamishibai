@@ -254,6 +254,9 @@ impl VisualProduction {
         draft: &CardDraft,
         artifact: Artifact,
     ) -> Result<Option<ArtifactFile>> {
+        if draft.meta().is_none() {
+            return Ok(None);
+        }
         let cell = self.cell(draft).cache();
         let previous = cell.previous_visual()?;
         let filename = match artifact {
@@ -604,5 +607,50 @@ fn failed_visual(
             attach_scene_cost(ArtifactAttempt::new(Err(error), cost), artifact, related)
         }
         Err(error) => ArtifactAttempt::unmetered(Err(error)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn previous_scene_cannot_be_loaded_without_card_metadata() {
+        let root = tempfile::TempDir::new().expect("cache tempdir");
+        let draft = CardDraft::new(
+            "luciole",
+            "a firefly",
+            crate::session::LanguagePair::new("fr", "en"),
+        );
+        let production = VisualProduction::new(
+            root.path().to_path_buf(),
+            crate::languages::catalog(),
+            GeminiAccess::unavailable(),
+            CostAccounting::new(None),
+            NativeOutput::Suppress,
+        );
+        let previous = production
+            .cell(&draft)
+            .cache()
+            .previous_visual()
+            .expect("previous revision");
+        fs::write(
+            previous.filepath(SCENE_FILE).expect("previous scene path"),
+            include_bytes!("../../../tests/fixtures/production-scene.json"),
+        )
+        .expect("previous scene must persist");
+        fs::write(
+            previous
+                .filepath(ILLUSTRATION_FILE)
+                .expect("previous picture path"),
+            b"previous picture",
+        )
+        .expect("previous picture must persist");
+        assert!(
+            production.scene(0, &draft).error().is_some(),
+            "a previous visual made a scene ready before the draft had metadata"
+        );
     }
 }
