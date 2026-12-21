@@ -282,7 +282,7 @@ fn credential_gemini() -> String {
         let (mut stream, _) = listener.accept().expect("credential request must arrive");
         let mut scratch = [0u8; 65536];
         let _ = stream.read(&mut scratch);
-        let body = r#"{"models":[{"name":"models/gemini-3.8-flash","supportedGenerationMethods":["generateContent"]}]}"#;
+        let body = r#"{"models":[{"name":"models/gemini-helium","supportedGenerationMethods":["generateContent"]}]}"#;
         let response = format!(
             "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
             body.len()
@@ -508,7 +508,7 @@ fn configured_new_can_generate_and_wait_in_one_offline_call() {
                 requests
                     .get(2)
                     .is_some_and(|request| request.contains("Verify only the two IPA fields")
-                        && request.contains("gemini-3.8-flash:generateContent")),
+                        && request.contains("gemini-helium:generateContent")),
                 requests.get(4).is_some_and(
                     |request| request.contains("gemini-3.8-flash-tts:generateContent")
                 ),

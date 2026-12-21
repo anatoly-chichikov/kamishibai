@@ -188,6 +188,36 @@ mod tests {
     }
 
     #[test]
+    fn helium_usage_includes_input_output_and_thinking_at_standard_rates() {
+        let usage = UsageMetadata {
+            prompt_token_count: 137,
+            candidates_token_count: 29,
+            thoughts_token_count: 43,
+            total_token_count: 209,
+        };
+        assert_eq!(
+            priced("gemini-helium", Some(&usage)).cost(),
+            GenerationCost::from_nanos(745_500),
+            "Helium usage lost input, output or thinking charges"
+        );
+    }
+
+    #[test]
+    fn nano_banana_three_usage_prices_the_image_and_thinking_separately() {
+        let usage = UsageMetadata {
+            prompt_token_count: 179,
+            candidates_token_count: 1_120,
+            thoughts_token_count: 317,
+            total_token_count: 1_616,
+        };
+        assert_eq!(
+            priced("gemini-nano-banana-3", Some(&usage)).cost(),
+            GenerationCost::from_nanos(36_246_000),
+            "Nano Banana 3 lost its distinct input, image and thinking charges"
+        );
+    }
+
+    #[test]
     fn three_eight_flash_cannot_drop_input_output_or_thinking_costs() {
         let usage = UsageMetadata {
             prompt_token_count: 137,
@@ -195,11 +225,26 @@ mod tests {
             thoughts_token_count: 43,
             total_token_count: 209,
         };
-        let cost = priced("gemini-3.8-flash", Some(&usage));
+        let cost = priced_at("gemini-3.8-flash", Some(&usage), 1_798_761_599);
         assert_eq!(
             (cost.model(), cost.requests(), cost.cost().nanos()),
             ("gemini-3.8-flash", 1, 372_750),
             "Gemini 3.8 Flash lost its model attribution or current Standard input, visible output, and thinking rates"
+        );
+    }
+
+    #[test]
+    fn three_eight_flash_uses_full_rates_from_january_2027() {
+        let usage = UsageMetadata {
+            prompt_token_count: 137,
+            candidates_token_count: 29,
+            thoughts_token_count: 43,
+            total_token_count: 209,
+        };
+        assert_eq!(
+            priced_at("gemini-3.8-flash", Some(&usage), 1_798_761_600).cost(),
+            GenerationCost::from_nanos(745_500),
+            "Gemini 3.8 Flash kept its temporary discount after December 2026"
         );
     }
 

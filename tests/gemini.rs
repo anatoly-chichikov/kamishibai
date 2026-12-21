@@ -353,7 +353,7 @@ fn free_form_completion_keeps_the_legacy_request_bytes() -> Result<()> {
     }))?)]);
     let requests = transport.requests.clone();
     let client = GeminiClient::new("key", transport);
-    let response = client.complete("gemini-3.8-flash", String::from("compose"))?;
+    let response = client.complete("gemini-helium", String::from("compose"))?;
     assert_eq!(
         (response.as_str(), requests.borrow()[0].1.as_str()),
         ("ok", r#"{"contents":[{"parts":[{"text":"compose"}]}]}"#,),
@@ -371,7 +371,7 @@ fn structured_completion_uses_the_json_response_format() -> Result<()> {
     let requests = transport.requests.clone();
     let client = GeminiClient::new("key", transport);
     let response = client.complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({"type":"object","additionalProperties":false,"required":["panels"]}),
     )?;
@@ -392,7 +392,7 @@ fn unsupported_response_schema_keywords_fail_before_transport() {
     let transport = FakeTransport::new(Vec::new());
     let requests = transport.requests.clone();
     let result = GeminiClient::new("key", transport).complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({"type":"string","minLength":1}),
     );
@@ -410,17 +410,17 @@ fn malformed_response_subschemas_fail_before_transport() {
     let requests = transport.requests.clone();
     let client = GeminiClient::new("key", transport);
     let items = client.complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({"type":"array","items":[]}),
     );
     let additional = client.complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({"type":"object","additionalProperties":"false"}),
     );
     let nested = client.complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({
             "type":"object",
@@ -431,12 +431,12 @@ fn malformed_response_subschemas_fail_before_transport() {
         }),
     );
     let nested_items = client.complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({"type":"array","items":{"type":"string","minLength":1}}),
     );
     let prefix_items = client.complete_json(
-        "gemini-3.8-flash",
+        "gemini-helium",
         String::from("compose"),
         &json!({"type":"array","prefixItems":[{"type":"string","minLength":1}]}),
     );
@@ -462,7 +462,7 @@ fn json_mode_uses_the_legacy_response_mime_type() -> Result<()> {
     }))?)]);
     let requests = transport.requests.clone();
     let client = GeminiClient::new("key", transport);
-    let response = client.complete_json_mode("gemini-3.8-flash", String::from("compose"))?;
+    let response = client.complete_json_mode("gemini-helium", String::from("compose"))?;
     assert_eq!(
         (response.as_str(), requests.borrow()[0].1.as_str()),
         (
@@ -476,7 +476,7 @@ fn json_mode_uses_the_legacy_response_mime_type() -> Result<()> {
 
 /// Understanding uses Flash and returns the multi-sense row shape.
 #[test]
-fn understanding_uses_flash_and_returns_sense_rows() -> Result<()> {
+fn understanding_uses_helium_and_returns_sense_rows() -> Result<()> {
     let transport = FakeTransport::new(vec![Ok(body(json!({
         "candidates": [{
             "content": {
@@ -507,7 +507,7 @@ fn understanding_uses_flash_and_returns_sense_rows() -> Result<()> {
             understood.candidates()[1].ok(),
         ),
         (
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
             true,
             "EN",
             "wrecked",
@@ -517,7 +517,7 @@ fn understanding_uses_flash_and_returns_sense_rows() -> Result<()> {
             "窓",
             false,
         ),
-        "understanding must use Flash, return human-language sense rows, and mark off-language rows ok=false"
+        "understanding must use Helium, return human-language sense rows, and mark off-language rows ok=false"
     );
     Ok(())
 }
@@ -577,7 +577,7 @@ fn understanding_rejects_a_model_target_mismatch() -> Result<()> {
 
 /// Add more uses Flash and returns new senses.
 #[test]
-fn bulk_correction_uses_flash_and_returns_new_senses() -> Result<()> {
+fn bulk_correction_uses_helium_and_returns_new_senses() -> Result<()> {
     let transport = FakeTransport::new(vec![Ok(body(json!({
         "candidates": [{
             "content": {
@@ -600,7 +600,7 @@ fn bulk_correction_uses_flash_and_returns_new_senses() -> Result<()> {
             updated.message_text()
         ),
         ("Сущ. ставка игрока как банк раздачи.", Some("покер"), None,),
-        "bulk correction must use Flash output to append a tagged sense"
+        "bulk correction must use Helium output to append a tagged sense"
     );
     Ok(())
 }
@@ -651,7 +651,7 @@ fn card_meta_generation_uses_flash_and_returns_full_meta() -> Result<()> {
         (
             vec![
                 String::from(
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent"
                 );
                 3
             ],
@@ -664,7 +664,7 @@ fn card_meta_generation_uses_flash_and_returns_full_meta() -> Result<()> {
             "question",
             true,
         ),
-        "card-meta generation must hit the Flash model and decode every rich field"
+        "card-meta generation must hit Helium and decode every rich field"
     );
     Ok(())
 }
@@ -773,7 +773,7 @@ fn pronunciation_refinement_changes_only_ipa_with_medium_thinking() -> Result<()
 
 /// Per-card correction uses Flash and may revise term, understanding, and full meta.
 #[test]
-fn card_correction_uses_flash_to_recompose_term_understanding_and_meta() -> Result<()> {
+fn card_correction_uses_helium_to_recompose_term_understanding_and_meta() -> Result<()> {
     let transport = FakeTransport::new(vec![
         Ok(body(json!({
             "candidates": [{
@@ -983,7 +983,7 @@ fn validate_key_lists_models_and_flags_rejected_keys() {
         status: 200,
         body: json!({
             "models": [{
-                "name": "models/gemini-3.8-flash",
+                "name": "models/gemini-helium",
                 "supportedGenerationMethods": ["generateContent"]
             }]
         })
@@ -1194,10 +1194,10 @@ fn scene_generation_uses_the_registry_as_the_only_production_path() -> Result<()
             2,
             vec![
                 String::from(
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent"
                 ),
                 String::from(
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent"
                 ),
             ],
             (
@@ -1547,19 +1547,19 @@ fn image_generation_keeps_the_image_modality_and_square_aspect_ratio() -> Result
             request["safetySettings"]
                 .as_array()
                 .map(|items| items.len()),
-            request["generationConfig"].get("thinkingConfig").is_none()
+            request["generationConfig"]["thinkingConfig"]["thinkingLevel"].as_str()
         ),
         (
             String::from(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-2.1:generateContent"
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent"
             ),
             Some("A cat sleeps in a finished black-and-white manga panel"),
             Some("IMAGE"),
             Some("1:1"),
             Some(4),
-            true,
+            Some("MEDIUM"),
         ),
-        "image generation request no longer keeps the frozen modality and aspect-ratio contract"
+        "picture request lost its Nano Banana 3 model, thinking, modality or square format"
     );
     Ok(())
 }
@@ -1650,7 +1650,7 @@ fn recall_review_uses_the_validated_high_resolution_multimodal_contract() -> Res
         ),
         (
             true,
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
             true,
             Some("image/jpeg"),
             Some("AQID"),

@@ -3986,7 +3986,7 @@ mod tests {
             ),
             (
                 expected,
-                json!({"model":"gemini-3.8-flash","requests":3,"input_tokens":112,"output_tokens":69,"total_tokens":181,"cost":{"nanos":342750}})
+                json!({"model":"gemini-helium","requests":3,"input_tokens":112,"output_tokens":69,"total_tokens":181,"cost":{"nanos":685500}})
             ),
             "the IPA pass changed nonphonetic fields, lost label provenance, or miscounted one response"
         );
@@ -4267,7 +4267,7 @@ mod tests {
                 })
                 .is_ok(),
             client
-                .complete(TEXT_MODEL, String::from("Freeform prompt"))
+                .complete("gemini-helium", String::from("Freeform prompt"))
                 .is_ok(),
             client
                 .intake_text(String::from("Intake prompt"), &mut |_| Ok(()))
@@ -4296,7 +4296,7 @@ mod tests {
                 configs,
                 urls.borrow()
                     .iter()
-                    .all(|url| url.ends_with("/gemini-3.8-flash:generateContent")),
+                    .all(|url| url.ends_with("/gemini-helium:generateContent")),
                 costs
                     .iter()
                     .map(|cost| (cost.model(), cost.requests(), cost.cost().nanos()))
@@ -4318,20 +4318,20 @@ mod tests {
                     json!({"responseMimeType": "application/json", "thinkingConfig": {"thinkingLevel": "MEDIUM"}}),
                     explanation_config(),
                     Value::Null,
-                    json!({"maxOutputTokens": INTAKE_MAX_OUTPUT_TOKENS}),
-                    Value::Null,
+                    json!({"maxOutputTokens": INTAKE_MAX_OUTPUT_TOKENS, "thinkingConfig": {"thinkingLevel": "MEDIUM"}}),
+                    json!({"thinkingConfig": {"thinkingLevel": "MEDIUM"}}),
                     json!({"responseMimeType": "application/json", "thinkingConfig": {"thinkingLevel": "MEDIUM"}}),
                 ],
                 true,
                 vec![
-                    ("gemini-3.8-flash", 3, 342_750),
-                    ("gemini-3.8-flash", 1, 262_500),
-                    ("gemini-3.8-flash", 1, 57_750),
-                    ("gemini-3.8-flash", 1, 22_500),
-                    ("gemini-3.8-flash", 3, 342_750),
-                    ("gemini-3.8-flash", 1, 262_500),
-                    ("gemini-3.8-flash", 1, 57_750),
-                    ("gemini-3.8-flash", 1, 22_500)
+                    ("gemini-helium", 3, 685_500),
+                    ("gemini-helium", 1, 525_000),
+                    ("gemini-helium", 1, 115_500),
+                    ("gemini-helium", 1, 45_000),
+                    ("gemini-helium", 3, 685_500),
+                    ("gemini-helium", 1, 525_000),
+                    ("gemini-helium", 1, 115_500),
+                    ("gemini-helium", 1, 45_000)
                 ]
             ),
             "a text path used the wrong model, lost billed cost, or changed its thinking and format contract"
@@ -5071,7 +5071,7 @@ mod tests {
             .expect("card correction must decode");
         assert_eq!(
             cost.cost().nanos(),
-            342_750,
+            685_500,
             "card correction must preserve Gemini usage cost for the regenerated meta"
         );
     }
@@ -5442,7 +5442,7 @@ mod tests {
                 costs.first().map(CostRecord::requests),
                 costs.first().map(|cost| cost.cost().nanos()),
             ),
-            (true, Some(1), Some(262_500)),
+            (true, Some(1), Some(525_000)),
             "invalid correction JSON discarded the billed Gemini request cost"
         );
     }
@@ -5487,7 +5487,7 @@ mod tests {
                 true,
                 Some("AQID"),
                 Some("WRITING"),
-                Some("gemini-3.8-flash"),
+                Some("gemini-helium"),
             ),
             "direct text validation lost its prompt, image, schema, verdict, or Flash-tier cost"
         );
@@ -5537,7 +5537,7 @@ mod tests {
                 result.is_ok() == recovered,
                 urls.borrow()
                     .iter()
-                    .map(|url| url.ends_with("/gemini-3.8-flash:generateContent"))
+                    .map(|url| url.ends_with("/gemini-helium:generateContent"))
                     .collect::<Vec<_>>(),
                 costs
                     .iter()
@@ -5557,10 +5557,10 @@ mod tests {
                 (
                     true,
                     vec![true, true],
-                    vec![(String::from("gemini-3.8-flash"), 1); 2],
+                    vec![(String::from("gemini-helium"), 1); 2],
                     vec![Some(1024), Some(512)],
                     true,
-                    525_000,
+                    1_050_000,
                 );
                 2
             ],
@@ -5621,9 +5621,9 @@ mod tests {
                 payload["generationConfig"]["responseSchema"].is_null(),
                 payload["generationConfig"]["temperature"].as_u64() == Some(0),
                 costs.len() == 1,
-                urls.borrow()[0].ends_with("/gemini-3.8-flash:generateContent"),
-                costs.first().map(CostRecord::model) == Some("gemini-3.8-flash"),
-                costs.first().map(|cost| cost.cost().nanos()) == Some(262_500),
+                urls.borrow()[0].ends_with("/gemini-helium:generateContent"),
+                costs.first().map(CostRecord::model) == Some("gemini-helium"),
+                costs.first().map(|cost| cost.cost().nanos()) == Some(525_000),
             ],
             [true; 19],
             "literal zoom review lost crop order, sent card data, changed media policy, model, cost, or request count"
@@ -5660,7 +5660,7 @@ mod tests {
             [
                 review.is_ok(),
                 requests.borrow().len() == 1,
-                urls.borrow()[0].ends_with("/gemini-3.8-flash:generateContent"),
+                urls.borrow()[0].ends_with("/gemini-helium:generateContent"),
                 prompt.contains("SCENE FIDELITY REFERENCE")
                     && prompt.contains("\"id\": \"person\"")
                     && !prompt.contains("hidden_focus_term")
@@ -5687,7 +5687,7 @@ mod tests {
                 payload["generationConfig"]["temperature"].as_u64() == Some(0),
                 payload["generationConfig"]["maxOutputTokens"].as_u64() == Some(2048),
                 costs.len() == 1
-                    && costs.first().map(CostRecord::model) == Some("gemini-3.8-flash"),
+                    && costs.first().map(CostRecord::model) == Some("gemini-helium"),
             ],
             [true; 15],
             "dedicated fidelity request leaked card data or changed its one-shot modern vision contract"
@@ -5792,7 +5792,7 @@ mod tests {
                 costs.first().map(CostRecord::model),
                 costs.first().map(|cost| cost.cost().nanos()),
             ),
-            (true, Some(1), Some("gemini-3.8-flash"), Some(687_000),),
+            (true, Some(1), Some("gemini-helium"), Some(1_374_000),),
             "invalid recall JSON discarded the billed multimodal Gemini request cost"
         );
     }
@@ -5874,7 +5874,7 @@ mod tests {
                 costs.iter().map(|cost| cost.cost().nanos()).sum::<u64>(),
                 urls.borrow()
                     .iter()
-                    .map(|url| url.ends_with("/gemini-3.8-flash:generateContent"))
+                    .map(|url| url.ends_with("/gemini-helium:generateContent"))
                     .collect::<Vec<_>>(),
                 costs.iter().map(CostRecord::model).collect::<Vec<_>>(),
             ),
@@ -5886,9 +5886,9 @@ mod tests {
                 Some("AQID"),
                 Some("AQID"),
                 vec![1, 1],
-                1_860_000,
+                3_720_000,
                 vec![true, true],
-                vec!["gemini-3.8-flash", "gemini-3.8-flash"],
+                vec!["gemini-helium", "gemini-helium"],
             ),
             "MAX_TOKENS recovery changed the image or model, exceeded two reviews, or hid billed usage"
         );
@@ -5945,7 +5945,7 @@ mod tests {
                 costs.len(),
                 urls.borrow()
                     .iter()
-                    .map(|url| url.ends_with("/gemini-3.8-flash:generateContent"))
+                    .map(|url| url.ends_with("/gemini-helium:generateContent"))
                     .collect::<Vec<_>>(),
                 costs.iter().map(CostRecord::model).collect::<Vec<_>>(),
             ),
@@ -5954,7 +5954,7 @@ mod tests {
                 2,
                 2,
                 vec![true, true],
-                vec!["gemini-3.8-flash", "gemini-3.8-flash"],
+                vec!["gemini-helium", "gemini-helium"],
             ),
             "persistent MAX_TOKENS changed the model or escaped the single adaptive review retry"
         );
@@ -6020,7 +6020,7 @@ mod tests {
                     .and_then(Value::as_str),
                 urls.borrow()
                     .iter()
-                    .map(|url| url.ends_with("/gemini-3.8-flash:generateContent"))
+                    .map(|url| url.ends_with("/gemini-helium:generateContent"))
                     .collect::<Vec<_>>(),
                 costs.first().map(CostRecord::model),
             ),
@@ -6028,14 +6028,14 @@ mod tests {
                 String::from("{\"ok\":true}"),
                 1,
                 Some(1),
-                Some(262_500),
+                Some(525_000),
                 2,
                 Some("same prompt"),
                 Some("same prompt"),
                 true,
                 Some("application/json"),
                 vec![true, true],
-                Some("gemini-3.8-flash"),
+                Some("gemini-helium"),
             ),
             "schema fallback changed the model, prompt, call count, or successful cost observation"
         );
