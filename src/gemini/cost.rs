@@ -6,18 +6,16 @@ use super::profile::{HELIUM_MODEL, NANO_BANANA_3_MODEL};
 use super::protocol::UsageMetadata;
 
 const GEMINI_HELIUM_INPUT_NANOS: u64 = 1_500;
+const GEMINI_HELIUM_CACHED_INPUT_NANOS: u64 = 75;
 const GEMINI_HELIUM_OUTPUT_NANOS: u64 = 7_500;
-const GEMINI_3_8_FLASH_INPUT_NANOS: u64 = 1_500;
-const GEMINI_3_8_FLASH_OUTPUT_NANOS: u64 = 7_500;
-const GEMINI_3_7_FLASH_INPUT_NANOS: u64 = 750;
-const GEMINI_3_7_FLASH_OUTPUT_NANOS: u64 = 3_750;
-const GEMINI_3_6_FLASH_INPUT_NANOS: u64 = 1_500;
-const GEMINI_3_6_FLASH_OUTPUT_NANOS: u64 = 7_500;
-const GEMINI_3_5_FLASH_INPUT_NANOS: u64 = 1_500;
-const GEMINI_3_5_FLASH_OUTPUT_NANOS: u64 = 9_000;
+const GEMINI_3_FLASH_INPUT_NANOS: u64 = 1_500;
+const GEMINI_3_FLASH_CACHED_INPUT_NANOS: u64 = 150;
+const GEMINI_3_FLASH_OUTPUT_NANOS: u64 = 7_500;
 const GEMINI_3_5_FLASH_LITE_INPUT_NANOS: u64 = 300;
+const GEMINI_3_5_FLASH_LITE_CACHED_INPUT_NANOS: u64 = 30;
 const GEMINI_3_5_FLASH_LITE_OUTPUT_NANOS: u64 = 2_500;
 const GEMINI_2_5_FLASH_LITE_INPUT_NANOS: u64 = 100;
+const GEMINI_2_5_FLASH_LITE_CACHED_INPUT_NANOS: u64 = 10;
 const GEMINI_2_5_FLASH_LITE_OUTPUT_NANOS: u64 = 400;
 const GEMINI_3_1_FLASH_IMAGE_INPUT_NANOS: u64 = 500;
 const GEMINI_3_1_FLASH_IMAGE_OUTPUT_NANOS: u64 = 60_000;
@@ -31,20 +29,26 @@ const GEMINI_3_8_FLASH_TTS_INPUT_NANOS: u64 = 1_000;
 const GEMINI_3_8_FLASH_TTS_OUTPUT_NANOS: u64 = 18_000;
 const GEMINI_3_8_FLASH_LITE_TTS_INPUT_NANOS: u64 = 1_000;
 const GEMINI_3_8_FLASH_LITE_TTS_OUTPUT_NANOS: u64 = 12_000;
-const GEMINI_3_8_PROMOTION_END_UTC: i64 = 1_798_761_600;
+const GEMINI_3_PROMOTION_END_UTC: i64 = 1_798_761_600;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Rates {
     input_nanos: u64,
+    cached_input_nanos: Option<u64>,
     output_nanos: u64,
     thinking_nanos: u64,
 }
 
 impl Rates {
     fn priced(self, usage: &UsageMetadata, model: &str) -> CostRecord {
-        let input = usage.prompt_token_count;
+        let input = usage.input.tokens;
         let output = output_tokens(usage);
-        let input_cost = input.saturating_mul(self.input_nanos);
+        let cached = usage.input.cached.min(input);
+        let input_cost = (input - cached)
+            .saturating_mul(self.input_nanos)
+            .saturating_add(
+                cached.saturating_mul(self.cached_input_nanos.unwrap_or(self.input_nanos)),
+            );
         let output_cost = if usage.candidates_token_count > 0 || usage.thoughts_token_count > 0 {
             usage
                 .candidates_token_count
@@ -83,7 +87,7 @@ fn priced_at(model: &str, usage: Option<&UsageMetadata>, timestamp: i64) -> Cost
         (Some(usage), None) => CostRecord::new(
             model,
             1,
-            usage.prompt_token_count,
+            usage.input.tokens,
             output_tokens(usage),
             usage.total_token_count,
             GenerationCost::unknown(),
@@ -99,13 +103,11 @@ fn output_tokens(usage: &UsageMetadata) -> u64 {
     if generated > 0 {
         return generated;
     }
-    usage
-        .total_token_count
-        .saturating_sub(usage.prompt_token_count)
+    usage.total_token_count.saturating_sub(usage.input.tokens)
 }
 
 fn rates(model: &str, timestamp: i64) -> Option<Rates> {
-    let discount = if timestamp < GEMINI_3_8_PROMOTION_END_UTC {
+    let discount = if timestamp < GEMINI_3_PROMOTION_END_UTC {
         2
     } else {
         1
@@ -113,61 +115,57 @@ fn rates(model: &str, timestamp: i64) -> Option<Rates> {
     Some(match model {
         HELIUM_MODEL => Rates {
             input_nanos: GEMINI_HELIUM_INPUT_NANOS,
+            cached_input_nanos: Some(GEMINI_HELIUM_CACHED_INPUT_NANOS),
             output_nanos: GEMINI_HELIUM_OUTPUT_NANOS,
             thinking_nanos: GEMINI_HELIUM_OUTPUT_NANOS,
         },
-        "gemini-3.8-flash" => Rates {
-            input_nanos: GEMINI_3_8_FLASH_INPUT_NANOS / discount,
-            output_nanos: GEMINI_3_8_FLASH_OUTPUT_NANOS / discount,
-            thinking_nanos: GEMINI_3_8_FLASH_OUTPUT_NANOS / discount,
-        },
-        "gemini-3.7-flash" => Rates {
-            input_nanos: GEMINI_3_7_FLASH_INPUT_NANOS,
-            output_nanos: GEMINI_3_7_FLASH_OUTPUT_NANOS,
-            thinking_nanos: GEMINI_3_7_FLASH_OUTPUT_NANOS,
-        },
-        "gemini-3.6-flash" => Rates {
-            input_nanos: GEMINI_3_6_FLASH_INPUT_NANOS,
-            output_nanos: GEMINI_3_6_FLASH_OUTPUT_NANOS,
-            thinking_nanos: GEMINI_3_6_FLASH_OUTPUT_NANOS,
-        },
-        "gemini-3.5-flash" => Rates {
-            input_nanos: GEMINI_3_5_FLASH_INPUT_NANOS,
-            output_nanos: GEMINI_3_5_FLASH_OUTPUT_NANOS,
-            thinking_nanos: GEMINI_3_5_FLASH_OUTPUT_NANOS,
-        },
+        "gemini-3.8-flash" | "gemini-3.7-flash" | "gemini-3.6-flash" | "gemini-3.5-flash" => {
+            Rates {
+                input_nanos: GEMINI_3_FLASH_INPUT_NANOS / discount,
+                cached_input_nanos: Some(GEMINI_3_FLASH_CACHED_INPUT_NANOS / discount),
+                output_nanos: GEMINI_3_FLASH_OUTPUT_NANOS / discount,
+                thinking_nanos: GEMINI_3_FLASH_OUTPUT_NANOS / discount,
+            }
+        }
         "gemini-3.5-flash-lite" => Rates {
             input_nanos: GEMINI_3_5_FLASH_LITE_INPUT_NANOS,
+            cached_input_nanos: Some(GEMINI_3_5_FLASH_LITE_CACHED_INPUT_NANOS),
             output_nanos: GEMINI_3_5_FLASH_LITE_OUTPUT_NANOS,
             thinking_nanos: GEMINI_3_5_FLASH_LITE_OUTPUT_NANOS,
         },
         "gemini-2.5-flash-lite" => Rates {
             input_nanos: GEMINI_2_5_FLASH_LITE_INPUT_NANOS,
+            cached_input_nanos: Some(GEMINI_2_5_FLASH_LITE_CACHED_INPUT_NANOS),
             output_nanos: GEMINI_2_5_FLASH_LITE_OUTPUT_NANOS,
             thinking_nanos: GEMINI_2_5_FLASH_LITE_OUTPUT_NANOS,
         },
         "gemini-3.1-flash-image-preview" | "gemini-3.1-flash-image" => Rates {
             input_nanos: GEMINI_3_1_FLASH_IMAGE_INPUT_NANOS,
+            cached_input_nanos: None,
             output_nanos: GEMINI_3_1_FLASH_IMAGE_OUTPUT_NANOS,
             thinking_nanos: GEMINI_3_1_FLASH_IMAGE_THINKING_NANOS,
         },
         "gemini-nano-banana-2.1" | NANO_BANANA_3_MODEL => Rates {
             input_nanos: GEMINI_NANO_BANANA_INPUT_NANOS,
+            cached_input_nanos: None,
             output_nanos: GEMINI_NANO_BANANA_OUTPUT_NANOS,
             thinking_nanos: GEMINI_NANO_BANANA_THINKING_NANOS,
         },
         "gemini-3.1-flash-tts-preview" => Rates {
             input_nanos: GEMINI_3_1_FLASH_TTS_INPUT_NANOS,
+            cached_input_nanos: None,
             output_nanos: GEMINI_3_1_FLASH_TTS_OUTPUT_NANOS,
             thinking_nanos: GEMINI_3_1_FLASH_TTS_OUTPUT_NANOS,
         },
         "gemini-3.8-flash-tts" => Rates {
             input_nanos: GEMINI_3_8_FLASH_TTS_INPUT_NANOS / discount,
+            cached_input_nanos: None,
             output_nanos: GEMINI_3_8_FLASH_TTS_OUTPUT_NANOS / discount,
             thinking_nanos: GEMINI_3_8_FLASH_TTS_OUTPUT_NANOS / discount,
         },
         "gemini-3.8-flash-lite-tts" => Rates {
             input_nanos: GEMINI_3_8_FLASH_LITE_TTS_INPUT_NANOS / discount,
+            cached_input_nanos: None,
             output_nanos: GEMINI_3_8_FLASH_LITE_TTS_OUTPUT_NANOS / discount,
             thinking_nanos: GEMINI_3_8_FLASH_LITE_TTS_OUTPUT_NANOS / discount,
         },
@@ -178,11 +176,15 @@ fn rates(model: &str, timestamp: i64) -> Option<Rates> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gemini::protocol::InputUsage;
 
     #[test]
     fn unknown_model_usage_cannot_be_reported_as_free_generation() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 59,
             thoughts_token_count: 11,
             total_token_count: 207,
@@ -220,9 +222,44 @@ mod tests {
     }
 
     #[test]
+    fn cached_input_follows_each_models_standard_rate_and_its_promotion_boundary() {
+        let usage = UsageMetadata {
+            input: InputUsage {
+                tokens: 137,
+                cached: 89,
+            },
+            candidates_token_count: 0,
+            thoughts_token_count: 0,
+            total_token_count: 137,
+        };
+        let models = [
+            ("gemini-helium", [78_675, 78_675]),
+            ("gemini-3.8-flash", [42_675, 85_350]),
+            ("gemini-3.7-flash", [42_675, 85_350]),
+            ("gemini-3.6-flash", [42_675, 85_350]),
+            ("gemini-3.5-flash", [42_675, 85_350]),
+            ("gemini-3.5-flash-lite", [17_070, 17_070]),
+            ("gemini-2.5-flash-lite", [5_690, 5_690]),
+            ("gemini-nano-banana-3", [205_500, 205_500]),
+        ];
+        let costs = models.map(|(model, _)| {
+            [1_798_761_599, 1_798_761_600]
+                .map(|timestamp| priced_at(model, Some(&usage), timestamp).cost().nanos())
+        });
+        assert_eq!(
+            costs,
+            models.map(|(_, costs)| costs),
+            "one or more models applied the wrong Standard rate to cached input"
+        );
+    }
+
+    #[test]
     fn helium_usage_includes_input_output_and_thinking_at_standard_rates() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 29,
             thoughts_token_count: 43,
             total_token_count: 209,
@@ -237,7 +274,10 @@ mod tests {
     #[test]
     fn nano_banana_three_usage_prices_the_image_and_thinking_separately() {
         let usage = UsageMetadata {
-            prompt_token_count: 179,
+            input: InputUsage {
+                tokens: 179,
+                cached: 0,
+            },
             candidates_token_count: 1_120,
             thoughts_token_count: 317,
             total_token_count: 1_616,
@@ -252,7 +292,10 @@ mod tests {
     #[test]
     fn three_eight_flash_cannot_drop_input_output_or_thinking_costs() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 29,
             thoughts_token_count: 43,
             total_token_count: 209,
@@ -268,7 +311,10 @@ mod tests {
     #[test]
     fn three_eight_flash_uses_full_rates_from_january_2027() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 29,
             thoughts_token_count: 43,
             total_token_count: 209,
@@ -283,13 +329,18 @@ mod tests {
     #[test]
     fn three_seven_flash_uses_its_standard_text_rates() {
         let usage = UsageMetadata {
-            prompt_token_count: 100,
+            input: InputUsage {
+                tokens: 100,
+                cached: 0,
+            },
             candidates_token_count: 20,
             thoughts_token_count: 30,
             total_token_count: 150,
         };
         assert_eq!(
-            priced("gemini-3.7-flash", Some(&usage)).cost().nanos(),
+            priced_at("gemini-3.7-flash", Some(&usage), 1_798_761_599)
+                .cost()
+                .nanos(),
             262_500,
             "Gemini 3.7 Flash pricing drifted from its current Standard rates"
         );
@@ -298,13 +349,18 @@ mod tests {
     #[test]
     fn flash_text_usage_prices_input_output_and_thinking_tokens() {
         let usage = UsageMetadata {
-            prompt_token_count: 100,
+            input: InputUsage {
+                tokens: 100,
+                cached: 0,
+            },
             candidates_token_count: 20,
             thoughts_token_count: 30,
             total_token_count: 150,
         };
         assert_eq!(
-            priced("gemini-3.6-flash", Some(&usage)).cost().nanos(),
+            priced_at("gemini-3.6-flash", Some(&usage), 1_798_761_600)
+                .cost()
+                .nanos(),
             525_000,
             "flash text pricing must apply the current paid-tier rates to visible and thinking tokens"
         );
@@ -313,7 +369,10 @@ mod tests {
     #[test]
     fn image_usage_prices_generated_image_tokens() {
         let usage = UsageMetadata {
-            prompt_token_count: 200,
+            input: InputUsage {
+                tokens: 200,
+                cached: 0,
+            },
             candidates_token_count: 1_120,
             thoughts_token_count: 500,
             total_token_count: 1_820,
@@ -330,7 +389,10 @@ mod tests {
     #[test]
     fn nano_banana_2_1_usage_cannot_inherit_the_previous_image_rates() {
         let usage = UsageMetadata {
-            prompt_token_count: 200,
+            input: InputUsage {
+                tokens: 200,
+                cached: 0,
+            },
             candidates_token_count: 1_120,
             thoughts_token_count: 500,
             total_token_count: 1_820,
@@ -347,7 +409,10 @@ mod tests {
     #[test]
     fn flash_lite_usage_prices_low_cost_scene_features() {
         let usage = UsageMetadata {
-            prompt_token_count: 1_000,
+            input: InputUsage {
+                tokens: 1_000,
+                cached: 0,
+            },
             candidates_token_count: 200,
             thoughts_token_count: 300,
             total_token_count: 1_500,
@@ -362,7 +427,10 @@ mod tests {
     #[test]
     fn two_five_flash_lite_prices_multimodal_recall_review() {
         let usage = UsageMetadata {
-            prompt_token_count: 536,
+            input: InputUsage {
+                tokens: 536,
+                cached: 0,
+            },
             candidates_token_count: 76,
             thoughts_token_count: 0,
             total_token_count: 612,
@@ -377,7 +445,10 @@ mod tests {
     #[test]
     fn tts_usage_prices_audio_output_tokens() {
         let usage = UsageMetadata {
-            prompt_token_count: 300,
+            input: InputUsage {
+                tokens: 300,
+                cached: 0,
+            },
             candidates_token_count: 500,
             thoughts_token_count: 0,
             total_token_count: 800,
@@ -394,7 +465,10 @@ mod tests {
     #[test]
     fn three_eight_tts_cannot_end_its_promotion_before_2027_utc() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 59,
             thoughts_token_count: 0,
             total_token_count: 196,
@@ -411,7 +485,10 @@ mod tests {
     #[test]
     fn three_eight_tts_cannot_keep_promotional_rates_in_2027() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 59,
             thoughts_token_count: 0,
             total_token_count: 196,
@@ -428,7 +505,10 @@ mod tests {
     #[test]
     fn three_eight_lite_tts_cannot_end_its_promotion_before_2027_utc() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 59,
             thoughts_token_count: 0,
             total_token_count: 196,
@@ -445,7 +525,10 @@ mod tests {
     #[test]
     fn three_eight_lite_tts_cannot_keep_promotional_rates_in_2027() {
         let usage = UsageMetadata {
-            prompt_token_count: 137,
+            input: InputUsage {
+                tokens: 137,
+                cached: 0,
+            },
             candidates_token_count: 59,
             thoughts_token_count: 0,
             total_token_count: 196,

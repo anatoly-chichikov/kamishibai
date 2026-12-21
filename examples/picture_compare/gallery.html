@@ -103,11 +103,11 @@ footer a{color:var(--accent)}
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const data = JSON.parse(document.getElementById('data').textContent);
-const NAMES = {'gemini-3.1-flash-image': 'Nano Banana 2', 'gemini-nano-banana-2.1': 'Nano Banana 2.1', 'gemini-3.1-flash-lite-image': 'Nano Banana 2 Lite', 'gemini-3-pro-image': 'Nano Banana Pro'};
+const NAMES = {'gemini-3.1-flash-image': 'Nano Banana 2', 'gemini-nano-banana-3': 'Nano Banana 3', 'gemini-nano-banana-2.1': 'Nano Banana 2.1', 'gemini-3.1-flash-lite-image': 'Nano Banana 2 Lite', 'gemini-3-pro-image': 'Nano Banana Pro'};
 const CATEGORY = {accepted: 'принят', topology: 'раскладка панелей', ocr: 'текст на картинке (OCR)', recall_text: 'текст на картинке', text_judge: 'сбой проверки текста', color: 'не монохром', borderless: 'нет рамки', other: 'другое', error: 'ошибка запроса'};
 const PENALTY = {topology: 'раскладка', text: 'текст', fidelity: 'сцена', literal: 'надписи'};
 const slots = data.arms.map(arm => arm.slot);
-const DEFAULT_THINKING = {'gemini-3.1-flash-image': 'minimal', 'gemini-nano-banana-2.1': 'medium', 'gemini-3.1-flash-lite-image': 'minimal'};
+const DEFAULT_THINKING = {'gemini-3.1-flash-image': 'minimal', 'gemini-nano-banana-3': 'medium', 'gemini-nano-banana-2.1': 'medium', 'gemini-3.1-flash-lite-image': 'minimal'};
 const model = Object.fromEntries(data.arms.map(arm => [arm.slot, arm.model]));
 const thinking = Object.fromEntries(data.arms.map(arm => [arm.slot, arm.thinking || null]));
 const name = slot => NAMES[model[slot]] || model[slot];

@@ -2,7 +2,7 @@
 //! plain-text blocks here, the JSON documents in `json`).
 //!
 //! Readiness is the cache truth — for each draft we check meta and audio in the
-//! shared `CardCell` folder plus scene and picture in the current visual-policy
+//! shared `CardCell` folder plus scene and picture from one compatible visual
 //! revision. The session record only supplies phase and liveness. A card
 //! incomplete under a terminal phase is a failed card; under `generating` it is
 //! still building. Before a plan is committed (no drafts) the projection lists
@@ -12,6 +12,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 use crate::generation::artifact_cache::{ILLUSTRATION_FILE, VOICE_FILE};
+#[cfg(test)]
 use crate::generation::visual_revision;
 #[cfg(test)]
 use crate::session::CardCell;
@@ -55,7 +56,7 @@ pub(super) fn probe_artifacts(
     [
         super::cached_meta_is_valid(cache_root, pair, term, understanding),
         cache.exists(VOICE_FILE),
-        super::cached_scene_is_valid(&visual),
+        visual.scene_valid(),
         visual.exists(ILLUSTRATION_FILE),
     ]
 }
@@ -71,12 +72,12 @@ fn probe_draft(cache_root: &Path, pair: &LanguagePair, draft: &DraftRecord) -> [
     }
     let cache = super::cell_for_draft(cache_root, pair, draft).cache();
     let visual = cache
-        .visual(visual_revision())
+        .visual_for_read()
         .expect("invariant: production visual revision must be one SHA-256 digest");
     [
         super::cached_draft_meta_is_valid(cache_root, pair, draft),
         cache.exists(VOICE_FILE),
-        super::cached_scene_is_valid(&visual),
+        visual.scene_valid(),
         visual.exists(ILLUSTRATION_FILE),
     ]
 }

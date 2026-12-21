@@ -3,7 +3,6 @@
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
@@ -13,7 +12,7 @@ use time::format_description::parse as parse_time;
 
 use crate::anki::{CardModel, StableId, VocabularyDeck, VocabularyNote};
 use crate::application::{PublishPhase, PublishProgress, PublishedStudyPackage, StudyPublishing};
-use crate::generation::artifact_cache::{Cache, VISUAL_LOCK_TIMEOUT, VisualGuard};
+use crate::generation::artifact_cache::{ILLUSTRATION_FILE, VISUAL_LOCK_TIMEOUT, hold_visuals};
 use crate::generation::visual_revision;
 use crate::languages::naming;
 use crate::report::{CardSheet, Thumbnail};
@@ -111,12 +110,30 @@ where
             Vec::<(PathBuf, String)>::new(),
         );
         let mut report = CardSheet::new();
-        let visuals = completed
-            .iter()
-            .copied()
-            .map(|draft| self.cell(draft).cache().visual(visual_revision()))
-            .collect::<Result<Vec<_>>>()?;
+        let mut visuals = Vec::new();
+        let mut reused = Vec::new();
+        for draft in &completed {
+            let cell = self.cell(draft).cache();
+            let current = cell.visual(visual_revision())?;
+            let previous = cell.previous_visual()?;
+            if draft
+                .artifacts()
+                .picture()
+                .file()
+                .is_some_and(|file| file.path() == previous.path().join(ILLUSTRATION_FILE))
+            {
+                reused.push((draft.term(), current.clone()));
+                visuals.push(previous);
+            }
+            visuals.push(current);
+        }
         let _guards = hold_visuals(visuals, VISUAL_LOCK_TIMEOUT)?;
+        if let Some((term, _)) = reused
+            .iter()
+            .find(|(_, current)| !current.accepts_previous_visual())
+        {
+            bail!("previous visual for card '{term}' was retired before publication");
+        }
         let media = named_media(&completed, &self.cache)?;
         for (draft, [voice, image]) in completed.iter().copied().zip(media) {
             let entry = to_entry(draft)?;
@@ -254,15 +271,6 @@ fn commit_file(staged: &std::path::Path, destination: &std::path::Path) -> Resul
     Ok(())
 }
 
-fn hold_visuals(mut visuals: Vec<Cache>, timeout: Duration) -> Result<Vec<VisualGuard>> {
-    visuals.sort_by_key(Cache::path);
-    visuals.dedup_by(|left, right| left.path() == right.path());
-    visuals
-        .iter()
-        .map(|visual| visual.hold_visual(timeout))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use std::io::Read;
@@ -272,6 +280,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::generation::artifact_cache::Cache;
 
     #[derive(Clone)]
     struct FixedClock;

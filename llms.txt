@@ -13,7 +13,10 @@ sense correction, and phonetics use `MEDIUM`. Card authoring and rewrites use
 judgments use `LOW`. Image generation uses `gemini-nano-banana-3` at `MEDIUM`.
 Speech synthesis uses `gemini-3.8-flash-tts` without a thinking setting. The new
 visual cache revision stores scenes and pictures separately from earlier versions.
-Usable cached metadata and audio are still reused.
+Usable cached metadata and audio are still reused. A complete scene and picture
+from 1.20.0 stay ready after upgrade and can be republished. Newly generated
+artifacts use the current revision. Cost estimates apply the cache-read rate to
+input tokens that Gemini reports as cached.
 
 This file describes the headless console contract for agents and scripts.
 Running `kamishibai` with no arguments opens the interactive TUI, which is out
@@ -751,8 +754,9 @@ because no usable PP-OCRv5 bundle exists for those profiles. The separate
 full-frame recall judge still runs afterward for every language and checks both
 semantic answer leakage and whether required scene subjects, anchors, and
 relations survived rendering. A clean full-frame verdict then reaches the
-card-free dedicated Gemini Helium scene-fidelity judge. A clean dedicated
-verdict reaches the final enlarged-crop literal-writing judge.
+card-free dedicated Gemini Helium scene-fidelity judge. The enlarged-crop
+literal-writing judge still inspects a leak-free frame with fidelity findings
+that only lower its score.
 
 Languages
 
@@ -874,16 +878,18 @@ path when created, so existing sessions and old artifacts are never migrated.
 Cache layout:
 
 - `<cache>/cards/<KNOWN>-<LEARNING>/<key>/`: `meta.json`, `audio.wav`, and
-  `visual/<revision>/` containing `scene.json` and `picture.jpg` for the current
+  `visual/<revision>/` containing `scene.json` and `picture.jpg` for each
   content-addressed visual policy
 - `<cache>/understanding/<KNOWN>-<LEARNING>/<key>.json`
 - `<cache>/sessions/<id>/`: `session.json`, `worker.log`
 - `<cache>/ocr-models/`: shared OCR model files
 
-`<key>` is a short content hash. `status` derives card readiness from the
-artifact files in the current visual-policy revision and ignores older visual
-directories. Deleting a card folder forces that card to regenerate on the next
-`generate`. The revision hashes the embedded feature and scene-composer
+`<key>` is a short content hash. `status` and `ls` derive card readiness from
+cached artifacts. A complete current visual pair takes precedence. If it is
+missing, a complete scene and picture from 1.20.0 can be reused together until
+the card is explicitly re-rolled or its metadata is replaced. Deleting a card
+folder forces that card to regenerate on the next `generate`. The revision
+hashes the embedded feature and scene-composer
 prompts; the composer schema; the literal-text, full-recall, dedicated-fidelity,
 and scale-aware literal-zoom judge prompt/schema pairs; the all-language recall examples; both
 layout/device registries; the manga template; and a manual policy version that

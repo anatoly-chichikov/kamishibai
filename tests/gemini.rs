@@ -474,7 +474,7 @@ fn json_mode_uses_the_legacy_response_mime_type() -> Result<()> {
     Ok(())
 }
 
-/// Understanding uses Flash and returns the multi-sense row shape.
+/// Understanding uses Helium and returns the multi-sense row shape.
 #[test]
 fn understanding_uses_helium_and_returns_sense_rows() -> Result<()> {
     let transport = FakeTransport::new(vec![Ok(body(json!({
@@ -575,7 +575,7 @@ fn understanding_rejects_a_model_target_mismatch() -> Result<()> {
     Ok(())
 }
 
-/// Add more uses Flash and returns new senses.
+/// Add more uses Helium and returns new senses.
 #[test]
 fn bulk_correction_uses_helium_and_returns_new_senses() -> Result<()> {
     let transport = FakeTransport::new(vec![Ok(body(json!({
@@ -605,9 +605,9 @@ fn bulk_correction_uses_helium_and_returns_new_senses() -> Result<()> {
     Ok(())
 }
 
-/// Card-meta generation uses Flash and returns the full rich meta.
+/// Card-meta generation uses Helium and returns the full rich meta.
 #[test]
-fn card_meta_generation_uses_flash_and_returns_full_meta() -> Result<()> {
+fn card_meta_generation_uses_helium_and_returns_full_meta() -> Result<()> {
     let transport = FakeTransport::new(vec![
         Ok(body(json!({
             "candidates": [{
@@ -771,7 +771,7 @@ fn pronunciation_refinement_changes_only_ipa_with_medium_thinking() -> Result<()
     Ok(())
 }
 
-/// Per-card correction uses Flash and may revise term, understanding, and full meta.
+/// Per-card correction uses Helium and may revise term, understanding, and full meta.
 #[test]
 fn card_correction_uses_helium_to_recompose_term_understanding_and_meta() -> Result<()> {
     let transport = FakeTransport::new(vec![
@@ -845,7 +845,7 @@ fn card_correction_uses_helium_to_recompose_term_understanding_and_meta() -> Res
                 json!("I wound the clock."),
             ),
         ),
-        "card correction must recompose term, understanding, and full meta from Flash JSON"
+        "card correction must recompose term, understanding, and full meta from Helium JSON"
     );
     Ok(())
 }

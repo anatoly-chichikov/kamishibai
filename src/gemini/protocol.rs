@@ -419,7 +419,7 @@ impl GenerationConfig {
         }
     }
 
-    /// Return the bounded Gemini 3.5 structured vision-judge configuration.
+    /// Return the bounded legacy-schema vision-judge configuration.
     pub(super) fn vision_judge(schema: Value) -> Result<Self> {
         validate_response_schema(&schema)?;
         Ok(Self {
@@ -436,7 +436,7 @@ impl GenerationConfig {
         })
     }
 
-    /// Return the Gemini 3.6 structured vision-judge configuration.
+    /// Return the response-format vision-judge configuration.
     pub(super) fn structured_vision_judge(schema: Value) -> Result<Self> {
         validate_response_schema(&schema)?;
         Ok(Self {
@@ -652,14 +652,23 @@ impl Response {
 /// Token usage returned by one Gemini response.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
 pub(super) struct UsageMetadata {
-    #[serde(rename = "promptTokenCount", default)]
-    pub(super) prompt_token_count: u64,
+    #[serde(flatten)]
+    pub(super) input: InputUsage,
     #[serde(rename = "candidatesTokenCount", default)]
     pub(super) candidates_token_count: u64,
     #[serde(rename = "thoughtsTokenCount", default)]
     pub(super) thoughts_token_count: u64,
     #[serde(rename = "totalTokenCount", default)]
     pub(super) total_token_count: u64,
+}
+
+/// Input usage, with the cached subset already included in the token total.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+pub(super) struct InputUsage {
+    #[serde(rename = "promptTokenCount", default)]
+    pub(super) tokens: u64,
+    #[serde(rename = "cachedContentTokenCount", default)]
+    pub(super) cached: u64,
 }
 
 #[derive(Clone, Debug, Deserialize)]

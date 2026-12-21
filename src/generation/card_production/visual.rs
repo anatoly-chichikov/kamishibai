@@ -18,7 +18,10 @@ use super::scene_attempt::{
 };
 use super::{artifact_file, soft};
 use crate::gemini::GeminiAccess;
-use crate::generation::artifact_cache::{Cache, IMAGE_ATTEMPTS_DIRECTORY, VISUAL_LOCK_TIMEOUT};
+use crate::generation::artifact_cache::{
+    Cache, ILLUSTRATION_FILE, IMAGE_ATTEMPTS_DIRECTORY, SCENE_FILE, VISUAL_LOCK_TIMEOUT,
+    hold_visuals,
+};
 use crate::generation::manga::{
     BorderDetector, HiddenRecall, Illustration, ImageSource, MangaRenderRejection, MangaRenderer,
     NativeOutput, RecallCard, RecallJudge, ShownRecall,
@@ -98,6 +101,11 @@ impl VisualProduction {
 
     /// Compose a scene attributed to one stable card slot.
     pub(super) fn scene(&self, slot: usize, draft: &CardDraft) -> ArtifactAttempt<ArtifactFile> {
+        match self.cached_previous(draft, Artifact::Scene) {
+            Ok(Some(file)) => return ArtifactAttempt::unmetered(Ok(file)),
+            Err(error) => return ArtifactAttempt::unmetered(Err(error)),
+            Ok(None) => {}
+        }
         let cache = match self.cell(draft).cache().visual(visual_revision()) {
             Ok(cache) => cache,
             Err(error) => return ArtifactAttempt::unmetered(Err(error)),
@@ -127,6 +135,11 @@ impl VisualProduction {
 
     /// Render a picture attributed to one stable card slot.
     pub(super) fn picture(&self, slot: usize, draft: &CardDraft) -> ArtifactAttempt<ArtifactFile> {
+        match self.cached_previous(draft, Artifact::Picture) {
+            Ok(Some(file)) => return ArtifactAttempt::unmetered(Ok(file)),
+            Err(error) => return ArtifactAttempt::unmetered(Err(error)),
+            Ok(None) => {}
+        }
         let cache = match self.cell(draft).cache().visual(visual_revision()) {
             Ok(cache) => cache,
             Err(error) => return ArtifactAttempt::unmetered(Err(error)),
@@ -234,6 +247,49 @@ impl VisualProduction {
             return ArtifactAttempt::unmetered(Err(error));
         }
         judged(attempt, &cache, archived)
+    }
+
+    fn cached_previous(
+        &self,
+        draft: &CardDraft,
+        artifact: Artifact,
+    ) -> Result<Option<ArtifactFile>> {
+        let cell = self.cell(draft).cache();
+        let previous = cell.previous_visual()?;
+        let filename = match artifact {
+            Artifact::Scene if cell.visual_for_read()? == previous => SCENE_FILE,
+            Artifact::Picture
+                if draft
+                    .artifacts()
+                    .scene()
+                    .file()
+                    .is_some_and(|file| file.path() == previous.path().join(SCENE_FILE)) =>
+            {
+                ILLUSTRATION_FILE
+            }
+            _ => return Ok(None),
+        };
+        let current = cell.visual(visual_revision())?;
+        let _guards = hold_visuals(vec![previous.clone(), current.clone()], VISUAL_LOCK_TIMEOUT)?;
+        match artifact {
+            Artifact::Scene if cell.visual_for_read()? != previous => return Ok(None),
+            Artifact::Picture
+                if !current.accepts_previous_visual() || !previous.visual_complete() =>
+            {
+                return Err(StateFailure::new(anyhow!(
+                    "previous visual for card '{}' changed between scene and picture",
+                    draft.term()
+                ))
+                .into());
+            }
+            _ => {}
+        }
+        Ok(Some(artifact_file(
+            String::from(filename),
+            previous.path().join(filename),
+            true,
+            None,
+        )))
     }
 
     fn generate<F>(

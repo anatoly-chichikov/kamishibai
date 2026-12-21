@@ -19,6 +19,8 @@ use reqwest::blocking::Client;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+const MODEL: &str = "google/gemini-helium";
+
 #[derive(Deserialize)]
 struct Probe {
     entry: VocabularyEntry,
@@ -96,7 +98,7 @@ impl Writer for ProbeWriter {
         let secret = std::env::var("OPENROUTER_API_KEY")
             .context("OPENROUTER_API_KEY is required for the paid probe")?;
         let response = self.client.post("https://openrouter.ai/api/v1/chat/completions").bearer_auth(secret).json(&json!({
-            "model":"google/gemini-3.8-flash","messages":[{"role":"user","content":prompt}],
+            "model":MODEL,"messages":[{"role":"user","content":prompt}],
             "response_format":{"type":"json_schema","json_schema":{"name":"explanation","strict":true,"schema":schema}},
             "reasoning":{"effort":"low"},"max_tokens":3000,"usage":{"include":true}
         })).send()?;
@@ -129,7 +131,7 @@ fn prices(client: &Client) -> Result<[f64; 2]> {
         .as_array()
         .context("model catalog is absent")?
         .iter()
-        .find(|model| model["id"] == "google/gemini-3.8-flash")
+        .find(|model| model["id"] == MODEL)
         .context("probe model is absent")?;
     let pricing = &model["pricing"];
     let rates = [

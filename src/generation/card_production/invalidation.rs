@@ -51,6 +51,7 @@ fn invalidate_cell(cell: CardCell, keep_meta: bool, keep_meta_cost: bool) -> Res
     let cache = cell.cache();
     let visual = cache.visual(visual_revision())?;
     let _guards = ArtifactGuards::hold(&cache, &visual)?;
+    visual.retire_previous_visual()?;
     remove_cached_files(
         &visual,
         &[
@@ -124,6 +125,7 @@ impl DependentGuards {
 
 /// Clear every artifact that depends on replaced metadata while retaining costs.
 pub(super) fn clear_for_meta_refresh(cache: &Cache, visual: &Cache) -> Result<()> {
+    visual.retire_previous_visual()?;
     remove_cached_files(
         visual,
         &[
@@ -165,4 +167,44 @@ fn remove_attempt_journal(cache: &Cache) -> Result<()> {
         fs::remove_dir_all(attempts).map_err(StateFailure::new)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_reroll_cannot_reuse_the_previous_picture_even_if_it_remains_on_disk() {
+        let root = tempfile::TempDir::new().expect("cache tempdir");
+        let pair = LanguagePair::new("fr", "en");
+        let cache = CardCell::new(root.path(), &pair, "luciole", "a firefly").cache();
+        let previous = cache.previous_visual().expect("previous revision");
+        fs::write(
+            previous.filepath(SCENE_FILE).expect("previous scene path"),
+            include_bytes!("../../../tests/fixtures/production-scene.json"),
+        )
+        .expect("previous scene must persist");
+        fs::write(
+            previous
+                .filepath(ILLUSTRATION_FILE)
+                .expect("previous picture path"),
+            b"previous picture",
+        )
+        .expect("previous picture must persist");
+        let before = cache
+            .visual_for_read()
+            .expect("read revision before reroll");
+        invalidate_card(root.path(), &pair, "luciole", "a firefly", true, true)
+            .expect("the explicit reroll must invalidate the current visuals");
+        let after = cache.visual_for_read().expect("read revision after reroll");
+        assert_eq!(
+            (before, after, previous.exists(ILLUSTRATION_FILE)),
+            (
+                previous,
+                cache.visual(visual_revision()).expect("current revision"),
+                true
+            ),
+            "the reroll reused retired visuals or destroyed the previous cache revision"
+        );
+    }
 }

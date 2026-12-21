@@ -582,7 +582,7 @@ where
         Ok(())
     }
 
-    /// Resolve raw user input into reviewed rows using the Flash text model.
+    /// Resolve raw user input into reviewed rows using the configured text model.
     pub fn understand(
         &self,
         raw: &RawInputBatch,
@@ -5460,7 +5460,7 @@ mod tests {
     }
 
     #[test]
-    fn direct_text_judge_uses_structured_flash_vision_and_reports_its_cost() {
+    fn direct_text_judge_uses_structured_helium_vision_and_reports_its_cost() {
         let transport = FakeTransport::new(vec![text_body(&json!({
             "decision": "REJECT",
             "evidence": [{
@@ -5501,7 +5501,7 @@ mod tests {
                 Some("WRITING"),
                 Some("gemini-helium"),
             ),
-            "direct text validation lost its prompt, image, schema, verdict, or Flash-tier cost"
+            "direct text validation lost its prompt, image, schema, verdict, or Helium cost"
         );
     }
 
