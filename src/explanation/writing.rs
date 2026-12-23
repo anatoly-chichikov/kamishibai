@@ -1418,6 +1418,60 @@ mod tests {
     }
 
     #[test]
+    fn explanation_prompts_cannot_lose_the_readers_headings_across_all_930_pairs() {
+        let samples = examples();
+        let slot = regex::Regex::new(r"\{[a-z_]+\}").unwrap();
+        let mut faults = Vec::new();
+        for known in samples.keys() {
+            for learning in samples.keys().filter(|code| *code != known) {
+                let language = language(known, learning);
+                let [open, close] = &language.context.quotes;
+                let task = task(&language);
+                for role in [&task.prompts.writer, &task.prompts.editor] {
+                    let titled = language.context.headers.iter().all(|head| {
+                        role.contains(&format!(
+                            "\n- {open}{}{close}: ",
+                            head.trim_end_matches('.')
+                        ))
+                    });
+                    if !titled || slot.is_match(role) {
+                        faults.push(format!("{known}->{learning}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "a prompt lost a section heading of its reader or kept an unfilled slot: {faults:?}"
+        );
+    }
+
+    #[test]
+    fn explanation_prompts_cannot_carry_ready_made_examples_for_any_pair() {
+        let samples = examples();
+        let mut faults = Vec::new();
+        for (known, sample) in &samples {
+            for learning in samples.keys().filter(|code| *code != known) {
+                let task = task(&language(known, learning));
+                for role in [&task.prompts.writer, &task.prompts.editor] {
+                    faults.extend(
+                        sample
+                            .guidance()
+                            .phrases()
+                            .into_iter()
+                            .filter(|(_, phrase)| role.contains(phrase))
+                            .map(|(field, _)| format!("{known}->{learning}: {field}")),
+                    );
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "a prompt supplied ready-made wording to imitate: {faults:?}"
+        );
+    }
+
+    #[test]
     fn templates_and_sense_rules_cannot_embed_language_samples() {
         let language = language("en", "fr");
         let senses = [false, true]
