@@ -6,7 +6,6 @@ const DEFAULT_FILE: &str = "kamishibai.json";
 const FALLBACK_OCR: &str = "eng";
 
 mod explanation_examples;
-mod explanation_pairs;
 mod labels;
 mod naming;
 mod profile;
@@ -17,7 +16,6 @@ pub(crate) use explanation_examples::{
     example_punctuation, example_semicolon, missing_question, mixed_sentence_word, native_scripted,
     native_terminator,
 };
-pub(crate) use explanation_pairs::explanation_pair;
 
 #[cfg(test)]
 pub(crate) use explanation_examples::prompt_scripted;

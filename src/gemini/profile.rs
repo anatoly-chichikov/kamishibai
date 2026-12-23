@@ -224,7 +224,6 @@ fn identity(endpoint: &str, models: &StageModels, revision: &str) -> String {
         include_str!("../../assets/gemini_phonetics_prompt.txt"),
         include_str!("../../assets/explanation_task.txt"),
         include_str!("../../assets/explanation_edit.txt"),
-        include_str!("../../assets/explanation_senses.txt"),
         include_str!("../../assets/explanation.schema.json"),
         include_str!("../../assets/learner_explanations_prompt.txt"),
         include_str!("../../assets/prompt_examples.json"),

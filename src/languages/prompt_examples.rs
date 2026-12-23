@@ -28,13 +28,6 @@ impl LanguagePromptExamples {
         &self.card.explanation
     }
 
-    /// Supply the two established bad/good writing pairs for editor instructions.
-    pub(crate) fn rewrites(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.card
-            .writing
-            .iter()
-            .map(|pair| (pair.bad.as_str(), pair.good.as_str()))
-    }
     /// Supply the complete reader-specific explanation conventions.
     pub(crate) fn explanation(&self) -> ContextExamples {
         self.card.context.clone()
