@@ -10,14 +10,19 @@ use sha2::{Digest, Sha256};
 const DEFAULT_ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 const PROFILE_VERSION: &str = "kamishibai-gemini-profile-v2";
 
+/// Stable Gemini Developer API identifier for Helium.
+pub(super) const HELIUM_MODEL: &str = "gemini-helium";
+/// Stable Gemini Developer API identifier for Nano Banana 3.
+pub(super) const NANO_BANANA_3_MODEL: &str = "gemini-nano-banana-3";
+
 pub use crate::models::GenerationStage;
 
 impl GenerationStage {
     fn model(self) -> &'static str {
         match self {
-            Self::Picture => "gemini-nano-banana-2.1",
+            Self::Picture => NANO_BANANA_3_MODEL,
             Self::Speech => "gemini-3.8-flash-tts",
-            _ => "gemini-3.8-flash",
+            _ => HELIUM_MODEL,
         }
     }
 }

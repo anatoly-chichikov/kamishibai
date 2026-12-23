@@ -372,6 +372,7 @@ fn drop_incomplete_cell(root: &Path, cell: CardCell) -> Result<()> {
     let _guards = hold_artifacts(&cache, &visual)?;
     restart_picture_request_series(&visual)?;
     if !matches!(CardMetaCache::new(root).load_at(&cell), Ok(Some(_))) {
+        visual.retire_previous_visual()?;
         remove_cached_files(&visual, &[SCENE_FILE, ILLUSTRATION_FILE])?;
         remove_cached_files(
             &cache,
@@ -388,7 +389,7 @@ fn drop_incomplete_cell(root: &Path, cell: CardCell) -> Result<()> {
     if !cache.exists(VOICE_FILE) {
         remove_cached_files(&cache, &[VOICE_FILE])?;
     }
-    if !cached_scene_is_valid(&visual) {
+    if !visual.scene_valid() {
         remove_cached_files(&visual, &[SCENE_FILE, ILLUSTRATION_FILE])?;
     } else if !visual.exists(ILLUSTRATION_FILE) {
         remove_cached_files(&visual, &[ILLUSTRATION_FILE])?;
@@ -445,14 +446,6 @@ pub(in crate::cli::session) fn cached_draft_meta_is_valid(
 ) -> bool {
     let cell = cell_for_draft(root, pair, draft);
     matches!(CardMetaCache::new(root).load_at(&cell), Ok(Some(_)))
-}
-
-/// Return whether the cached scene satisfies the minimum production structure.
-pub(in crate::cli::session) fn cached_scene_is_valid(cache: &Cache) -> bool {
-    fs::read(cache.path().join(SCENE_FILE))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-        .is_some_and(|scene| crate::gemini::validate_cached_scene(&scene).is_ok())
 }
 
 /// Remove named files from one cache without treating absence as an error.

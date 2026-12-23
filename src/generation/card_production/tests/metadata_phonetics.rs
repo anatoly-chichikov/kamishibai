@@ -206,14 +206,14 @@ fn failed_phonetic_refresh_keeps_cached_artifacts_and_both_charges() {
         (
             true,
             true,
-            Some(GenerationCost::from_nanos(320_250)),
+            Some(GenerationCost::from_nanos(640_500)),
             Some(CostRecord::new(
-                "gemini-3.8-flash",
+                "gemini-helium",
                 2,
                 107,
                 64,
                 171,
-                GenerationCost::from_nanos(320_250)
+                GenerationCost::from_nanos(640_500)
             ))
         ),
         "invalid IPA replaced an intact card, removed its dependents, or lost one of the two billed responses"

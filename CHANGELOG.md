@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21.0
+
+- Use Gemini Helium for text and image inspection and Nano Banana 3 for illustration. Keep Gemini 3.8 Flash TTS for speech and store newly generated visuals in a separate cache revision.
+- Preserve finished 1.20.0 illustrations when retrying failed cards and apply Gemini's cache-read rates to reported cached input tokens.
+
 ## 1.20.0
 
 - Reworked vocabulary, explanation, scene, and image-review prompts, with a new visual cache revision for future generation.

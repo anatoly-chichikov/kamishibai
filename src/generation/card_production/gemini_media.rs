@@ -420,7 +420,7 @@ mod tests {
                 true,
                 Some(true),
                 Some(true),
-                "gemini-3.8-flash",
+                "gemini-helium",
                 3,
             ),
             "clean full recall did not run dedicated fidelity before exactly one zoom scan"
@@ -487,7 +487,7 @@ mod tests {
                 Some("BROKEN_SUBJECT_CONTINUITY"),
                 Some(true),
                 Some(true),
-                "gemini-3.8-flash",
+                "gemini-helium",
                 3,
             ),
             "a score-only fidelity finding stopped the inspection chain before zoom"

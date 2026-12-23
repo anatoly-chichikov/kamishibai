@@ -54,7 +54,7 @@ struct Arguments {
     #[arg(long, default_value = "output/picture-compare")]
     output: PathBuf,
     /// Image model used in production today.
-    #[arg(long, default_value = "gemini-nano-banana-2.1")]
+    #[arg(long, default_value = "gemini-nano-banana-3")]
     baseline: String,
     /// Image model under evaluation.
     #[arg(long)]
@@ -961,11 +961,9 @@ mod tests {
 
     #[test]
     fn judge_spend_cannot_leak_into_the_image_bill() {
-        let record = json!({"model": "gemini-3.8-flash", "requests": 1, "input_tokens": 10, "output_tokens": 5, "total_tokens": 15, "cost": {"nanos": 777}});
+        let record = json!({"model": "gemini-helium", "requests": 1, "input_tokens": 10, "output_tokens": 5, "total_tokens": 15, "cost": {"nanos": 777}});
         assert_eq!(
-            Spend::default()
-                .with(&record, "gemini-nano-banana-2.1")
-                .image,
+            Spend::default().with(&record, "gemini-nano-banana-3").image,
             0,
             "a judge request was billed as an image render"
         );
@@ -975,7 +973,7 @@ mod tests {
     fn pinned_thinking_cannot_drop_the_image_configuration() {
         let relay = Relay::new(
             String::from("HIGH"),
-            vec![String::from("gemini-nano-banana-2.1")],
+            vec![String::from("gemini-nano-banana-3")],
             reqwest::blocking::Client::new(),
             Mutex::new(tempfile::tempfile().unwrap()),
         );

@@ -52,6 +52,9 @@ const LOCK_POLL: Duration = Duration::from_millis(25);
 const LOCK_DIRECTORY: &str = ".artifact-locks";
 const META_LOCK_FILE: &str = "meta.lock";
 const VOICE_LOCK_FILE: &str = "audio.lock";
+const RELEASE_120_VISUAL_REVISION: &str =
+    "7af429ca9fbf193469b715aca4707bdfdde09f6f68c1dcdeb332fd55503a3323";
+const PREVIOUS_VISUAL_RETIRED_FILE: &str = "previous-visual.retired";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum CommitPlan {
@@ -144,6 +147,51 @@ impl Cache {
             path: self.path.join(VISUAL_DIRECTORY).join(revision),
             plan: self.plan.clone(),
         })
+    }
+
+    /// Locate the supported visual revision from release 1.20.
+    pub(crate) fn previous_visual(&self) -> Result<Self> {
+        self.visual(RELEASE_120_VISUAL_REVISION)
+    }
+
+    /// Prefer complete current visuals, falling back to an intact, compatible old pair.
+    pub(crate) fn visual_for_read(&self) -> Result<Self> {
+        let current = self.visual(super::visual_revision())?;
+        if !current.accepts_previous_visual() || current.visual_complete() {
+            return Ok(current);
+        }
+        let previous = self.previous_visual()?;
+        Ok(if previous.visual_complete() {
+            previous
+        } else {
+            current
+        })
+    }
+
+    /// Return whether the scene satisfies the minimum production structure.
+    pub(crate) fn scene_valid(&self) -> bool {
+        fs::read(self.path.join(SCENE_FILE))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+            .is_some_and(|scene| crate::gemini::validate_cached_scene(&scene).is_ok())
+    }
+
+    /// Return whether the scene and picture are both usable in this revision.
+    pub(crate) fn visual_complete(&self) -> bool {
+        self.path.join(ILLUSTRATION_FILE).is_file() && self.scene_valid()
+    }
+
+    /// Return whether this current revision can still reuse a previous pair.
+    pub(crate) fn accepts_previous_visual(&self) -> bool {
+        !self.exists(PREVIOUS_VISUAL_RETIRED_FILE)
+    }
+
+    /// Disable previous visual reuse after an explicit reroll or metadata replacement.
+    /// The caller holds the current visual lease before changing any artifacts.
+    pub(crate) fn retire_previous_visual(&self) -> Result<()> {
+        let path = self.filepath(PREVIOUS_VISUAL_RETIRED_FILE)?;
+        File::create(path).map_err(StateFailure::new)?;
+        Ok(())
     }
 
     /// Return whether one cached filename already exists.
@@ -244,6 +292,16 @@ impl Cache {
         );
         self.root.join(LOCK_DIRECTORY).join(digest).join(filename)
     }
+}
+
+/// Acquire visual leases in path order, with duplicate caches locked once.
+pub(crate) fn hold_visuals(mut visuals: Vec<Cache>, timeout: Duration) -> Result<Vec<VisualGuard>> {
+    visuals.sort_by_key(Cache::path);
+    visuals.dedup_by(|left, right| left.path == right.path);
+    visuals
+        .iter()
+        .map(|visual| visual.hold_visual(timeout))
+        .collect()
 }
 
 #[cfg(unix)]
