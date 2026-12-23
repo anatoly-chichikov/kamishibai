@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.0
+
+- Card explanations tell one thought with its reason in each section before any example. The request no longer carries ready-made sample cards. Existing cards keep their explanations.
+- Card hints now get to the heart of the word instead of describing the scene. Existing cards keep their hints.
+- Remove the experimental `phrases::hints`; `phrases::hint_length` stays.
+
 ## 1.21.0
 
 - Use Gemini Helium for text and image inspection and Nano Banana 3 for illustration. Keep Gemini 3.8 Flash TTS for speech and store newly generated visuals in a separate cache revision.

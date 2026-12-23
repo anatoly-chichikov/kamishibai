@@ -1,5 +1,5 @@
 kamishibai agent contract
-Release: 1.21.0
+Release: 1.22.0
 
 Overview
 
@@ -32,7 +32,7 @@ kamishibai agent-contract
 
 It prints the contract embedded in the installed binary. Its `Release` always
 matches that binary's application version. The release-pinned remote copy is
-`https://raw.githubusercontent.com/anatoly-chichikov/kamishibai/v1.21.0/llms.txt`;
+`https://raw.githubusercontent.com/anatoly-chichikov/kamishibai/v1.22.0/llms.txt`;
 never use mutable `main/llms.txt` as the installed binary's contract.
 
 Language terminology is fixed:
@@ -276,8 +276,10 @@ groups when no reviewed senses exist, retain the Metadata text before any
 explanation request. The complete reviewed inventory remains available; the
 five-line explanation limit and legacy rendering are unchanged.
 New explanations use the reader's four familiar section headings and omit
-empty sections. Only headings are bold. Reviewed meanings appear in their
-approved order, the first brighter than the others. Learning-language phrases
+empty sections. Since 1.22.0 each section tells one thought with its reason
+before any example, and the request carries no ready-made cards. Only headings
+are bold. Reviewed meanings appear in their approved order, the first brighter
+than the others. Learning-language phrases
 use the reader's quotation marks, examples have a translation on the next line,
 and a named common mistake carries a short reason. The offline explanation
 judge and composer are public library APIs. This model check reduces observed errors but
