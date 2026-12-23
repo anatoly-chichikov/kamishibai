@@ -14,13 +14,7 @@ pub fn explanations(known: &str) -> Result<String> {
         .render(&[("{learner_examples}", catalog().prompts(known)?.writing()?)])
 }
 
-/// Return example scene cues written in the known language.
-/// Experimental embedding API; compatibility is not guaranteed.
-pub fn hints(known: &str) -> Result<String> {
-    catalog().prompts(known)?.hint()
-}
-
-/// Return the allowed length of a scene cue in the known language.
+/// Return the allowed length of a hint about the word in the known language.
 /// Experimental embedding API; compatibility is not guaranteed.
 pub fn hint_length(known: &str) -> Result<&'static str> {
     Ok(catalog().prompts(known)?.hint_length())

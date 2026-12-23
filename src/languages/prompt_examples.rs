@@ -72,11 +72,6 @@ impl LanguagePromptExamples {
         self.spacing.understanding()
     }
 
-    /// Render localized bad and good hint examples.
-    pub(crate) fn hint(&self) -> Result<String> {
-        Ok(serde_json::to_string_pretty(&self.card.hint)?)
-    }
-
     /// Render the support language's hint length contract.
     pub(crate) fn hint_length(&self) -> &'static str {
         self.spacing.hint()
@@ -149,16 +144,6 @@ impl LanguagePromptExamples {
             && nonempty(self.understanding.forbidden.starters.iter())
             && nonempty(self.understanding.forbidden.joins.iter())
             && nonempty(self.understanding.forbidden.fillers.iter())
-            && nonempty(self.card.hint.bad.iter())
-            && !self.card.hint.good.trim().is_empty()
-            && self.spacing.accepts_hint(&self.card.hint.good)
-            && self
-                .card
-                .hint
-                .contrast
-                .matches("<near target word>")
-                .count()
-                == 1
             && self
                 .card
                 .context
@@ -210,14 +195,6 @@ impl TextSpacing {
         match self {
             Self::Words => (1..=14).contains(&value.split_whitespace().count()),
             Self::Unspaced => !value.contains(' '),
-        }
-    }
-
-    fn accepts_hint(self, value: &str) -> bool {
-        let sample = value.replace("<near target word>", "sample");
-        match self {
-            Self::Words => sample.split_whitespace().count() <= 11,
-            Self::Unspaced => !sample.contains(' '),
         }
     }
 }
@@ -278,7 +255,6 @@ struct SenseConventions<'a> {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct CardExamples {
-    hint: HintExamples,
     context: ContextExamples,
     writing: [WritingExample; 2],
     explanation: ExplanationExamples,
@@ -298,14 +274,6 @@ impl WritingExample {
             && !self.good.trim().is_empty()
             && self.bad.trim() != self.good.trim()
     }
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-struct HintExamples {
-    bad: [String; 3],
-    good: String,
-    contrast: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

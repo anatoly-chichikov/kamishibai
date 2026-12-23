@@ -160,7 +160,6 @@ pub(super) fn render_card_meta_prompt(
             ),
             ("{source_language}", language_label(catalog, source.code)?),
             ("{hint_length}", String::from(examples.hint_length())),
-            ("{hint_examples}", examples.hint()?),
             ("{context_examples}", examples.context()?),
             ("{term}", String::from(draft.term())),
             ("{understanding}", String::from(draft.understanding())),
@@ -289,7 +288,6 @@ pub(super) fn render_card_prompt(
             ),
             ("{source_language}", language_label(catalog, source.code)?),
             ("{hint_length}", String::from(examples.hint_length())),
-            ("{hint_examples}", examples.hint()?),
             ("{context_examples}", examples.context()?),
             ("{term}", String::from(draft.term())),
             ("{understanding}", String::from(draft.understanding())),
@@ -1116,10 +1114,6 @@ mod tests {
                         .expect("source language label must render"),
                 ),
                 ("{hint_length}", String::from(examples.hint_length())),
-                (
-                    "{hint_examples}",
-                    examples.hint().expect("hint examples must render"),
-                ),
                 (
                     "{context_examples}",
                     examples.context().expect("context examples must render"),
