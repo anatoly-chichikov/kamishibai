@@ -866,7 +866,7 @@ mod tests {
                     && prompt.contains("an attempt, plan, or purpose is not a completed result")
                     && prompt.contains("against every written word of target_sentence")
                     && prompt.contains("Ordinary source-language tokens already visible in source_sentence may recur naturally")
-                    && prompt.contains("do not name them as the answer")
+                    && prompt.contains("do not present a word as the answer")
             }),
             "a card prompt dropped useful guidance or still demanded unsupported restrictions"
         );
