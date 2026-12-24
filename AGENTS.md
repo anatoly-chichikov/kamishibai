@@ -168,12 +168,12 @@ This repository is public, and GitHub Release notes are generated from pull requ
 
 Before: `Release Kamishibai 1.22.0` — "Combines the approved explanation prompts. The Rust workflow will verify the combined code before tagging."
 
-After: `1.22.0: one-thought explanations and word-focused hints`
+After: `1.22.0: fuller card explanations and word-focused hints`
 
-> Card explanations had turned into lists of ready-made phrases, and the card hint described the scene instead of leading to the word.
+> Card explanations had become too short: the editing pass cut most of what the first draft said.
 >
-> - An explanation gives one clear thought about the word.
-> - The hint points to the word's core meaning and never names the word.
+> - The writing and editing passes follow one shared description of a good explanation, so the edit keeps the substance.
+> - The card hint points to the core meaning of the word instead of describing the scene, and never names the word.
 
 ## TUI changes
 
