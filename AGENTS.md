@@ -158,6 +158,23 @@ The version in `Cargo.toml` is the release trigger; nothing is tagged or publish
 
 Homebrew is a separate, manual follow-up in the tap repository **`anatoly-chichikov/homebrew-tap`** (https://github.com/anatoly-chichikov/homebrew-tap — a local checkout normally sits beside this repository; search for a `homebrew-tap` directory locally before cloning). In the tap: bump the version and sha256 values in `Formula/kamishibai.rb` (hashes come from the release's `SHA256SUMS.txt`), open a PR, wait for the bottles to build on CI, then publish them with `gh workflow run publish.yml -f pull_request=<PR number>`.
 
+## Pull requests
+
+This repository is public, and GitHub Release notes are generated from pull request titles. Write titles, descriptions, merge messages and new commit messages in English, for a reader who knows nothing about how the work was organized.
+
+- Title: what changes, in a few words and without prefixes. A release starts with its version: `1.22.0: …`.
+- Description: one or two sentences about the problem, then 2–4 bullets on what was done, in the words of a user or a reader of the code. End with one sentence on why now if the reason is known; never invent one.
+- Leave out task numbers, names of agents or of the models that did the work, internal names of variants, "approved", commit SHAs, reports on tests, sandboxes or process, and "Generated with…" lines. The `Co-Authored-By` trailer of a commit stays.
+
+Before: `Release Kamishibai 1.22.0` — "Combines the approved explanation prompts. The Rust workflow will verify the combined code before tagging."
+
+After: `1.22.0: fuller card explanations and word-focused hints`
+
+> Card explanations had become too short: the editing pass cut most of what the first draft said.
+>
+> - The writing and editing passes follow one shared description of a good explanation, so the edit keeps the substance.
+> - The card hint points to the core meaning of the word instead of describing the scene, and never names the word.
+
 ## TUI changes
 
 Interface knowledge lives in typed RON beside the code, not in Markdown. [docs/tui-states/catalog.ron](docs/tui-states/catalog.ron) maps the interface and [docs/tui-states/recording.ron](docs/tui-states/recording.ron) holds the VHS capture procedure. Their schemas are `tests/common/tui_catalog.rs` and `tests/common/tui_recording.rs`, and `cargo test --test all -- ui_catalog:: ui_recording::` checks their links against the code, the header and footer of every prepared scene against the real renderer, and each capture against the tape that wrote it; it never compares a capture's pixels with today's renderer.
