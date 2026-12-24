@@ -3239,6 +3239,53 @@ mod tests {
     }
 
     #[test]
+    fn explanation_requests_cannot_ask_for_phrases_without_the_thought_behind_them() {
+        let mut value = card_meta_response(sentence_labels_response(
+            "neutral",
+            "a2",
+            "statement",
+            Vec::new(),
+        ));
+        value["source_context"] = json!(
+            "**Meaning.**\n- **a duck**\n\n**Usage.**\nAround ponds.\n\n**Limits.**\nNot other birds.\n\n**Nuance.**\nA water bird."
+        );
+        let transport = FakeTransport::new(
+            [text_body(&value), phonetics_body(&value)]
+                .into_iter()
+                .chain((0..4).map(|_| unacceptable_explanation_body()))
+                .collect(),
+        );
+        let candidate = WordCandidate::with_senses("canard", vec![Sense::plain("a duck")], 0, true);
+        let draft = CardDraft::from_candidate(&candidate, 0, LanguagePair::new("FR", "EN"));
+        GeminiClient::new("key", transport.clone())
+            .generate_draft_meta_observed(&draft, None, |_| Ok(()))
+            .unwrap();
+        let roles = transport.requests.borrow()[2..]
+            .iter()
+            .map(|request| {
+                let request: Value = serde_json::from_str(request).unwrap();
+                let prompt = request["contents"][0]["parts"][0]["text"].as_str().unwrap();
+                [
+                    "An explanation is a thought about the term that the learner can follow to its end.",
+                    "First find the thoughts this learner needs about this term",
+                    "Read it as the learner, who knows the card and nothing more.",
+                ]
+                .map(|line| prompt.contains(line))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            roles,
+            [
+                [true, true, false],
+                [true, true, false],
+                [true, false, true],
+                [true, false, true]
+            ],
+            "the CLI sent an explanation request without the thought-first assignment of its role"
+        );
+    }
+
+    #[test]
     fn an_empty_correction_note_cannot_turn_a_revision_into_creation() {
         let value = card_correction_response(sentence_labels_response(
             "neutral",

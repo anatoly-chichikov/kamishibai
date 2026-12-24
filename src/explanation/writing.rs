@@ -1,11 +1,11 @@
 //! Bounded write, repair, edit, and review transaction over an injected provider.
 
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::{Card, Example, Language, Parts, Sense, judge, tidy};
+use super::{Card, Example, Language, Parts, judge, tidy};
 use crate::prompt::PromptTemplate;
 
 /// The model boundary for an explanation request, including edits and repairs.
@@ -21,6 +21,28 @@ pub enum Operation {
     Create,
     /// Revisit an existing card, even when its correction note is empty.
     Revise,
+}
+
+impl Operation {
+    /// Name the operation in every request of its transaction.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Revise => "revise",
+        }
+    }
+
+    /// Tell the writer how much the retained text is worth.
+    fn draft(self) -> &'static str {
+        match self {
+            Self::Create => {
+                "a draft that was made together with the card. It had to fill every section, so a good part of it says nothing. A fact from it is welcome when you know it to be true and would have chosen it yourself"
+            }
+            Self::Revise => {
+                "the explanation that is being replaced. A fact from it is welcome when you know it to be true and \"request\" does not go against it"
+            }
+        }
+    }
 }
 
 /// Facts and the learner's request for one explanation transaction.
@@ -71,31 +93,19 @@ impl Task {
     pub fn from_operation(input: Input, language: &Language, operation: Operation) -> Result<Self> {
         let draft_words =
             matches!(operation, Operation::Create).then(|| format!(" {} ", words(&input.old)));
-        let (operation, old) = match operation {
-            Operation::Create => (
-                "create",
-                "an unverified metadata draft. Start from the card sentence and the reviewed senses when supplied. Check any useful fact independently. Compose a new example in a different situation. Do not borrow the wording, participants or translation of an illustration in this draft",
-            ),
-            Operation::Revise => (
-                "revise",
-                "the explanation that is being replaced. Check its facts against the sentence and the learner's request before reusing them",
-            ),
+        let shared = substitutions(language);
+        let render = |template, values: &[(&str, String)]| -> Result<String> {
+            let instructions = PromptTemplate::new(template).render(values)?;
+            Ok(format!(
+                "{instructions}\n\nOperation: {}.",
+                operation.name()
+            ))
         };
-        let reviewed = !input.card.senses.is_empty();
-        let values = |editor| {
-            let mut values = substitutions(language, reviewed, editor);
-            values.push(("{operation}", operation.to_string()));
-            values.push(("{old_role}", old.to_string()));
-            values
-        };
-        let examples = pair_examples(language, reviewed)?;
-        let render = |template, editor| -> Result<String> {
-            let mut instructions = PromptTemplate::new(template).render(&values(editor))?;
-            instructions.push_str(&examples);
-            Ok(instructions)
-        };
-        let writer = render(include_str!("../../assets/explanation_task.txt"), false)?;
-        let editor = render(include_str!("../../assets/explanation_edit.txt"), true)?;
+        let editor = render(include_str!("../../assets/explanation_edit.txt"), &shared)?;
+        let writer = render(
+            include_str!("../../assets/explanation_task.txt"),
+            &[shared, vec![("{old_role}", operation.draft().into())]].concat(),
+        )?;
         let stamp = Sha256::digest(format!("{writer}\n{editor}"))
             .iter()
             .map(|byte| format!("{byte:02x}"))
@@ -203,158 +213,30 @@ fn shortened_ending(sentence: &str, example: &str, term: Option<&str>) -> bool {
     })
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Calibration {
-    card: Card,
-    sentence_known: String,
-    parts: Parts,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    review_notes: Option<String>,
-}
-
-fn pair_examples(language: &Language, reviewed: bool) -> Result<String> {
-    let reader = &language.names.reader;
-    let learning = &language.names.learning;
-    let Some(mut text) = crate::languages::explanation_pair(reader, learning)? else {
-        return Ok(String::new());
+/// Fill the reader's language, headings, quotation marks and measure of a sentence.
+fn substitutions(language: &Language) -> Vec<(&'static str, String)> {
+    let [open, close] = &language.context.quotes;
+    let [meaning, place, limits, nuance] = language
+        .context
+        .headers
+        .each_ref()
+        .map(|head| head.trim_end_matches('.').to_string());
+    let length = if language.names.examples.worded() {
+        "A sentence has up to fifteen words."
+    } else {
+        "No sentence is longer than one short line of text."
     };
-    if reviewed {
-        let mut samples: Vec<Calibration> = serde_json::from_str(&text)?;
-        for sample in &mut samples {
-            sample.card.senses = sample
-                .parts
-                .meanings
-                .iter_mut()
-                .enumerate()
-                .map(|(index, row)| {
-                    row.from = (index + 1).to_string();
-                    Sense::new(row.from.clone(), row.head.clone(), String::new())
-                })
-                .collect();
-        }
-        text = serde_json::to_string_pretty(&samples)?;
-    }
-    Ok(format!(
-        "\n\nComplete examples for this exact pair, reader {reader} and learning {learning}:\nRead each head together with its note. Each example translation describes the people in its own sentence. Use the examples for style and scope only. Review notes belong to the sample, never to your answer.\n{text}"
-    ))
-}
-
-fn quoted(value: &str, language: &Language) -> String {
-    let [open, close] = &language.context.quotes;
-    format!("{open}{value}{close}")
-}
-
-fn joined(values: &[String], language: &Language) -> String {
-    values
-        .iter()
-        .map(|value| quoted(value, language))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-fn substitutions(language: &Language, reviewed: bool, editor: bool) -> Vec<(&'static str, String)> {
-    let examples = &language.names.examples;
-    let block = examples.guidance();
-    let known = &language.names.reader;
-    let headers = &language.context.headers;
-    let [open, close] = &language.context.quotes;
-    let mut values = vec![
-        ("{known}", known.clone()),
+    vec![
+        ("{known}", language.names.reader.clone()),
         ("{learning}", language.names.learning.clone()),
         ("{open}", open.clone()),
         ("{close}", close.clone()),
-        ("{limits}", headers[2].trim_end_matches('.').to_string()),
-        ("{office}", joined(&block.voice.office, language)),
-        ("{vague}", joined(&block.voice.vague, language)),
-        ("{active}", joined(&block.voice.active, language)),
-        ("{narrated}", joined(&block.mistake.narrated, language)),
-        ("{contrast}", quoted(&block.mistake.contrast, language)),
-        (
-            "{verbless_good}",
-            quoted(&block.voice.verbless.good, language),
-        ),
-        (
-            "{verbless_bad}",
-            quoted(&block.voice.verbless.bad, language),
-        ),
-        (
-            "{sentence_length}",
-            if examples.worded() {
-                "longer than fourteen words"
-            } else {
-                "longer than one short line of text"
-            }
-            .into(),
-        ),
-        (
-            "{letters_rule}",
-            if block.letters.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    " Write these {known} letters wherever the spelling needs them: {}.",
-                    joined(&block.letters, language)
-                )
-            },
-        ),
-    ];
-    if editor {
-        values.push((
-            "{writing_examples}",
-            examples
-                .rewrites()
-                .map(|(bad, good)| {
-                    format!(
-                        "  not {} but {}",
-                        quoted(bad, language),
-                        quoted(good, language)
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n"),
-        ));
-    } else {
-        let base = include_str!("../../assets/explanation_senses.txt")
-            .lines()
-            .collect::<Vec<_>>();
-        let (lines, from) = if reviewed {
-            (
-                "- The card gives the meanings in \"senses\", in their order: the learner has reviewed this list, and the first sense is the one the card teaches. Write exactly one line for each sense, in the same order, none dropped, none merged with another and none added. With five senses, \"literal\" stays \"\": the list holds five lines at most.",
-                "- \"from\" is the number of the sense this line stands for, as it is given in \"senses\": \"1\" for the first line, \"2\" for the second and so on.",
-            )
-        } else {
-            (base[0], base[1])
-        };
-        values.extend([
-            ("{literally}", language.context.literally.clone()),
-            ("{meaning}", headers[0].trim_end_matches('.').to_string()),
-            ("{where}", headers[1].trim_end_matches('.').to_string()),
-            ("{nuance}", headers[3].trim_end_matches('.').to_string()),
-            ("{sense_lines}", lines.into()),
-            ("{from_rule}", from.into()),
-            ("{openers}", joined(&block.meaning.openers, language)),
-            ("{reasons}", joined(&block.mistake.reasons, language)),
-            (
-                "{note_examples}",
-                block
-                    .meaning
-                    .notes
-                    .iter()
-                    .map(|note| {
-                        format!(
-                            "  for {}: not {} but {}",
-                            quoted(&note.head, language),
-                            quoted(&note.bad, language),
-                            quoted(&note.good, language)
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ),
-        ]);
-    }
-    values
+        ("{meaning}", meaning),
+        ("{where}", place),
+        ("{limits}", limits),
+        ("{nuance}", nuance),
+        ("{sentence_length}", length.into()),
+    ]
 }
 
 fn ask(writer: &mut impl Writer, prompt: String) -> Result<Option<Parts>> {
@@ -528,14 +410,12 @@ pub fn write(writer: &mut impl Writer, task: &Task, language: &Language) -> Resu
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{Card, Input, Language, Task, substitutions};
+    use super::{Card, Input, Language, Operation, Prompts, Task, substitutions};
     use crate::languages::{LanguagePromptExamples, explanation_scripts, prompt_scripted};
 
     struct Replies {
         answers: std::collections::VecDeque<String>,
     }
-
-    struct Capture(String);
 
     struct Feedback {
         answers: std::collections::VecDeque<String>,
@@ -571,51 +451,6 @@ mod tests {
                 .pop_front()
                 .ok_or_else(|| anyhow::anyhow!("unexpected extra feedback request"))
         }
-    }
-
-    impl super::Writer for Capture {
-        fn ask(&mut self, prompt: String) -> anyhow::Result<String> {
-            self.0 = prompt;
-            Ok(String::new())
-        }
-    }
-
-    #[test]
-    fn pair_examples_cannot_escape_their_exact_pair_across_930_requests() {
-        let samples = examples();
-        let mut faults = Vec::new();
-        for known in samples.keys() {
-            for learning in samples.keys().filter(|code| *code != known) {
-                let language = language(known, learning);
-                let mut writer = Capture(String::new());
-                super::write(&mut writer, &task(&language), &language).unwrap();
-                let expected = known == "ru" && learning == "en";
-                if !prompt_scripted(&writer.0, known) {
-                    faults.push(format!("{known}->{learning}: foreign script in request"));
-                }
-                for text in [
-                    "The bank closes at five.",
-                    "Don't spill the beans about the party.",
-                    "I borrowed this book from a friend.",
-                    "I had the roof repaired last week.",
-                    "He is a bright kid with plenty of ideas.",
-                    "She taught French for ten years.",
-                    "Good doctors need a deep understanding of people.",
-                    "Those two players are dark horses.",
-                    "The museum admits visitors with tickets.",
-                    "Both men are her kin.",
-                    "The sailors came ashore at dawn.",
-                ] {
-                    if writer.0.contains(text) != expected {
-                        faults.push(format!("{known}->{learning}: {text}"));
-                    }
-                }
-            }
-        }
-        assert!(
-            faults.is_empty(),
-            "pair examples were absent or crossed a language boundary: {faults:?}"
-        );
     }
 
     impl super::Writer for Replies {
@@ -967,113 +802,28 @@ mod tests {
     }
 
     #[test]
-    fn quality_writer_cannot_omit_observed_semantic_failure_constraints() {
-        let task = task(&language("ru", "en"));
-        let missing = [
-            "Do not merge another sense into the first note",
-            "Do not turn a typical situation into a necessary condition",
-            "A more specific alternative does not make the original word wrong",
-            "A transparent word or compound has no literal line",
-            "An example must demonstrate the card's sense, never a contrasting sense",
-            "Choose a different fact for each section",
-            "Check every letter of every learning phrase",
-        ]
-        .into_iter()
-        .filter(|rule| !task.prompts.writer.contains(rule))
-        .collect::<Vec<_>>();
-        assert!(
-            missing.is_empty(),
-            "writer lacks safeguards for observed semantic failures: {missing:?}"
-        );
-    }
-
-    #[test]
-    fn usage_advice_cannot_treat_a_single_combination_as_a_general_rule() {
-        let language = language("ja", "fr");
-        let task = task(&language);
-        assert!(
-            [&task.prompts.writer, &task.prompts.editor]
-                .into_iter()
-                .all(
-                    |prompt| prompt.contains("with and without the following words")
-                        && prompt.contains("state or degree")
-                ),
-            "a writing stage missed whether the usage advice still fits a different continuation or a state"
-        );
-    }
-
-    fn calibrations(task: &Task, role: &str) -> Vec<super::Calibration> {
-        let prompt = task.prompt(role, None, &[]).unwrap();
-        let (instructions, _) = prompt.split_once("\n\nCard input:").unwrap();
-        let start = instructions.find("\n[").unwrap();
-        serde_json::from_str(&instructions[start..]).unwrap()
-    }
-
-    #[test]
-    fn reviewed_cards_cannot_show_translation_fragments_as_approved_sense_numbers() {
-        let language = language("ru", "en");
-        let mut input = task(&language).input;
-        input.card.senses = vec![super::Sense::new("1".into(), "кошка".into(), String::new())];
-        input.old = "Черновое объяснение".into();
-        let task = Task::from_input(input, &language).unwrap();
-        let consistent =
-            [&task.prompts.writer, &task.prompts.editor]
-                .into_iter()
-                .all(|role| {
-                    let samples = calibrations(&task, role);
-                    !samples.is_empty()
-                        && samples.iter().all(|sample| {
-                            let senses = &sample.card.senses;
-                            let rows = &sample.parts.meanings;
-                            senses.len() == rows.len()
-                                && rows.iter().zip(senses).enumerate().all(
-                                    |(index, (row, sense))| {
-                                        row.from == (index + 1).to_string()
-                                            && sense.number == row.from
-                                            && !sense.understanding.is_empty()
-                                    },
-                                )
-                        })
-                });
-        assert!(
-            consistent,
-            "the writer or editor demonstrated unreviewed rows for a reviewed card"
-        );
-    }
-
-    #[test]
-    fn unreviewed_cards_cannot_gain_numbered_anchors_from_pair_examples() {
-        let task = task(&language("ru", "en"));
-        let consistent = calibrations(&task, &task.prompts.writer)
-            .into_iter()
-            .all(|sample| {
-                sample.card.senses.is_empty()
-                    && sample.parts.meanings.iter().all(|row| {
-                        row.from.is_empty() || sample.card.translation.contains(&row.from)
-                    })
-            });
-        assert!(
-            consistent,
-            "an unreviewed sample lost its translation anchors"
-        );
-    }
-
-    #[test]
     fn fresh_cards_cannot_treat_metadata_prose_as_an_existing_explanation() {
         let language = language("es", "fa");
         let mut input = task(&language).input;
         input.old = "unverified draft".into();
         let creation = Task::from_input(input.clone(), &language).unwrap();
         let revision = Task::from_operation(input, &language, super::Operation::Revise).unwrap();
-        assert!(
-            [&creation.prompts.writer, &creation.prompts.editor]
-                .iter()
-                .all(|role| role.contains("unverified metadata draft")
-                    && !role.contains("the explanation that is being replaced"))
-                && revision
-                    .prompts
-                    .writer
-                    .contains("the explanation that is being replaced"),
+        let roles = [&creation, &revision].map(|task| {
+            let Prompts { writer, editor } = &task.prompts;
+            [
+                writer.contains("a draft that was made together with the card"),
+                writer.contains("the explanation that is being replaced"),
+                [writer, editor]
+                    .iter()
+                    .all(|role| role.ends_with("Operation: create.")),
+                [writer, editor]
+                    .iter()
+                    .all(|role| role.ends_with("Operation: revise.")),
+            ]
+        });
+        assert_eq!(
+            roles,
+            [[true, false, true, false], [false, true, false, true]],
             "creation and revision assigned the same authority to metadata prose"
         );
     }
@@ -1202,59 +952,6 @@ mod tests {
     }
 
     #[test]
-    fn a_mental_ability_note_cannot_be_just_a_list_of_people() {
-        let language = language("ru", "en");
-        let (input, _) = metadata_example();
-        let task = Task::from_input(input, &language).unwrap();
-        let sample = calibrations(&task, &task.prompts.writer)
-            .into_iter()
-            .find(|sample| sample.card.term == "bright")
-            .unwrap();
-        assert_eq!(
-            sample.parts.meanings[0].note, "быстро схватывает суть",
-            "the calibration substitutes people's roles for the ability the learner needs to recognize"
-        );
-    }
-
-    #[test]
-    fn a_singular_head_cannot_define_a_group_of_people() {
-        let task = task(&language("ru", "en"));
-        assert!(
-            [&task.prompts.writer, &task.prompts.editor]
-                .into_iter()
-                .all(|prompt| {
-                    prompt.contains("the head and its definition must describe the same number")
-                        && calibrations(&task, prompt).into_iter().any(|sample| {
-                            sample.card.term == "dark horse"
-                                && sample.parts.meanings[0].head == "тёмная лошадка"
-                                && sample.parts.meanings[0].note == "соперник с неясными шансами"
-                                && sample.parts.r#where.example.translation
-                                    == "Эти два игрока — тёмные лошадки."
-                        })
-                }),
-            "the writer or editor lost the difference between an individual gloss and a plural illustration"
-        );
-    }
-
-    #[test]
-    fn a_note_example_cannot_join_places_and_a_definition_after_the_same_head() {
-        let language = language("ru", "en");
-        let (input, _) = metadata_example();
-        let task = Task::from_input(input, &language).unwrap();
-        let bank = calibrations(&task, &task.prompts.writer)
-            .into_iter()
-            .find(|sample| sample.card.term == "bank")
-            .unwrap();
-        assert!(
-            bank.parts.meanings[0].note == "для вкладов и переводов"
-                && bank
-                    .review_notes
-                    .is_some_and(|notes| notes.contains("или учреждение")),
-            "the pair example omitted the correction for a note mixing locations with a definition"
-        );
-    }
-
-    #[test]
     fn a_copyeditor_cannot_miss_the_rendered_head_and_note_the_reader_sees() {
         let (input, parts) = metadata_example();
         let language = language("ru", "en");
@@ -1265,21 +962,6 @@ mod tests {
         assert!(
             prompt.contains(&super::super::compose(&parts, &language)),
             "the copyeditor only saw disconnected JSON fields instead of the actual reader text"
-        );
-    }
-
-    #[test]
-    fn quality_editor_cannot_preserve_misspellings_as_untouchable_learning_text() {
-        let task = task(&language("es", "fa"));
-        assert!(
-            task.prompts
-                .editor
-                .contains("Proofread the learning phrases and examples for standard spelling")
-                && task
-                    .prompts
-                    .writer
-                    .contains("Do not invent a respelling to illustrate pronunciation"),
-            "the editor was told to preserve a writer's spelling error without checking it"
         );
     }
 
@@ -1338,46 +1020,25 @@ mod tests {
                 }
                 let task = task(&language);
                 let both = format!("{}\n{}", task.prompts.writer, task.prompts.editor);
-                for (field, value) in language.names.examples.guidance().strings() {
-                    if !both.contains(value) {
-                        faults.push(format!("{known}->{learning}: missing {field}"));
-                    }
-                }
                 if !prompt_scripted(&both, known) {
                     faults.push(format!("{known}->{learning}: foreign script"));
                 }
-                let injected = [false, true]
-                    .into_iter()
-                    .flat_map(|editor| substitutions(&language, false, editor))
-                    .filter(|(slot, _)| {
-                        ![
-                            "{known}",
-                            "{learning}",
-                            "{sense_lines}",
-                            "{from_rule}",
-                            "{sentence_length}",
-                            "{letters_rule}",
-                        ]
-                        .contains(slot)
-                    })
-                    .map(|(_, value)| value)
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                let own = &language.context.headers;
                 for (other, sample) in samples.iter().filter(|(code, _)| code.as_str() != *known) {
                     for (field, phrase) in sample.guidance().phrases() {
-                        if !phrase.is_empty() && injected.contains(phrase) {
+                        if both.contains(phrase) {
                             faults.push(format!("{known}->{learning}: {other}.{field} leaked"));
                         }
                     }
+                    for head in sample.explanation().headers {
+                        let head = head.trim_end_matches('.');
+                        if both.contains(head) && !own.iter().any(|title| title.contains(head)) {
+                            faults.push(format!("{known}->{learning}: {other} heading leaked"));
+                        }
+                    }
                 }
-                if both.lines().any(|line| line.ends_with([' ', '\t']))
-                    || both.contains("\n\n\n")
-                    || (language.names.examples.guidance().letters.is_empty()
-                        && both.contains("letters wherever"))
-                {
-                    faults.push(format!(
-                        "{known}->{learning}: empty spelling rule or dangling whitespace"
-                    ));
+                if both.lines().any(|line| line.ends_with([' ', '\t'])) || both.contains("\n\n\n") {
+                    faults.push(format!("{known}->{learning}: dangling whitespace"));
                 }
                 language.names.learning = "TARGET_NAME".into();
                 let normalized = task_with_target(&language);
@@ -1418,21 +1079,75 @@ mod tests {
     }
 
     #[test]
+    fn explanation_prompts_cannot_lose_the_readers_headings_across_all_930_pairs() {
+        let samples = examples();
+        let slot = regex::Regex::new(r"\{[a-z_]+\}").unwrap();
+        let mut faults = Vec::new();
+        for known in samples.keys() {
+            for learning in samples.keys().filter(|code| *code != known) {
+                let language = language(known, learning);
+                let [open, close] = &language.context.quotes;
+                let task = task(&language);
+                for role in [&task.prompts.writer, &task.prompts.editor] {
+                    let titled = language.context.headers.iter().all(|head| {
+                        role.contains(&format!(
+                            "\n- {open}{}{close}: ",
+                            head.trim_end_matches('.')
+                        ))
+                    });
+                    if !titled || slot.is_match(role) {
+                        faults.push(format!("{known}->{learning}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "a prompt lost a section heading of its reader or kept an unfilled slot: {faults:?}"
+        );
+    }
+
+    #[test]
+    fn explanation_prompts_cannot_carry_ready_made_examples_for_any_pair() {
+        let samples = examples();
+        let mut faults = Vec::new();
+        for (known, sample) in &samples {
+            for learning in samples.keys().filter(|code| *code != known) {
+                let task = task(&language(known, learning));
+                for role in [&task.prompts.writer, &task.prompts.editor] {
+                    faults.extend(
+                        sample
+                            .guidance()
+                            .phrases()
+                            .into_iter()
+                            .filter(|(_, phrase)| role.contains(phrase))
+                            .map(|(field, _)| format!("{known}->{learning}: {field}")),
+                    );
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "a prompt supplied ready-made wording to imitate: {faults:?}"
+        );
+    }
+
+    #[test]
     fn templates_and_sense_rules_cannot_embed_language_samples() {
-        let language = language("en", "fr");
-        let senses = [false, true]
-            .into_iter()
-            .flat_map(|reviewed| substitutions(&language, reviewed, false))
-            .filter(|(slot, _)| ["{sense_lines}", "{from_rule}"].contains(slot))
-            .map(|(_, value)| value)
-            .collect::<Vec<_>>();
+        let length = ["en", "ja"].map(|known| {
+            substitutions(&language(known, "fr"))
+                .into_iter()
+                .find_map(|(slot, value)| (slot == "{sentence_length}").then_some(value))
+                .unwrap()
+        });
         let sources = [
             include_str!("../../assets/explanation_task.txt"),
             include_str!("../../assets/explanation_edit.txt"),
-            include_str!("../../assets/explanation_senses.txt"),
+            Operation::Create.draft(),
+            Operation::Revise.draft(),
         ]
         .into_iter()
-        .chain(senses.iter().map(String::as_str));
+        .chain(length.iter().map(String::as_str));
         let allowed = [
             "term",
             "translation",
@@ -1456,9 +1171,7 @@ mod tests {
             ";",
             ",",
             " — ",
-            "{literally} —",
-            "1",
-            "2",
+            "A, not B",
         ];
         let literals = regex::Regex::new(r#""([^"\n]*)""#).unwrap();
         let markers = regex::Regex::new("⟦([^⟦⟧]*)⟧").unwrap();
@@ -1472,8 +1185,8 @@ mod tests {
                     .all(|capture| allowed.contains(&&capture[1]))
                 && markers
                     .captures_iter(source)
-                    .all(|capture| ["1", "2", " "].contains(&&capture[1]))),
-            "a shared template or sense instruction embedded a concrete language sample"
+                    .all(|capture| &capture[1] == " ")),
+            "a shared template or its filled instruction embedded a concrete language sample"
         );
     }
 

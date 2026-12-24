@@ -160,7 +160,6 @@ pub(super) fn render_card_meta_prompt(
             ),
             ("{source_language}", language_label(catalog, source.code)?),
             ("{hint_length}", String::from(examples.hint_length())),
-            ("{hint_examples}", examples.hint()?),
             ("{context_examples}", examples.context()?),
             ("{term}", String::from(draft.term())),
             ("{understanding}", String::from(draft.understanding())),
@@ -289,7 +288,6 @@ pub(super) fn render_card_prompt(
             ),
             ("{source_language}", language_label(catalog, source.code)?),
             ("{hint_length}", String::from(examples.hint_length())),
-            ("{hint_examples}", examples.hint()?),
             ("{context_examples}", examples.context()?),
             ("{term}", String::from(draft.term())),
             ("{understanding}", String::from(draft.understanding())),
@@ -868,7 +866,7 @@ mod tests {
                     && prompt.contains("an attempt, plan, or purpose is not a completed result")
                     && prompt.contains("against every written word of target_sentence")
                     && prompt.contains("Ordinary source-language tokens already visible in source_sentence may recur naturally")
-                    && prompt.contains("do not name them as the answer")
+                    && prompt.contains("do not present a word as the answer")
             }),
             "a card prompt dropped useful guidance or still demanded unsupported restrictions"
         );
@@ -926,16 +924,48 @@ mod tests {
                     && prompt.contains("An ordinary valid counterexample defeats an absolute rule")
                     && prompt.contains("Scope the advice to that situation")
                     && prompt.contains(
-                        "Default to a concrete scene cue without naming another target-language word",
+                        "Do not name `term`, another target-language word, or its transliteration",
                     )
-                    && prompt.contains("Optional contrasts are not a required field or format")
-                    && prompt.contains("If the other word is also a valid answer in this context")
+                    && !prompt.contains("contrast` is only an optional pattern")
+                    && !prompt.contains("<near target word>")
                     && prompt.contains("Check every part of the hint")
                     && prompt.contains(
                         "Ordinary source-language tokens already visible in source_sentence may recur naturally",
                     )
             }),
             "a card prompt still forced a broad rule, a near-word contrast, or translation avoidance"
+        );
+    }
+
+    #[test]
+    fn card_prompts_cannot_ask_the_hint_for_a_scene() {
+        let pair = LanguagePair::new("en", "fr");
+        let draft = CardDraft::new("anchor", "a heavy mooring device", pair.clone());
+        let faults = [
+            render_card_meta_prompt(&draft, None, &catalog()).expect("metadata prompt must render"),
+            render_card_prompt(&draft, "use a shorter example", &pair, &catalog())
+                .expect("correction prompt must render"),
+        ]
+        .map(|prompt| {
+            let missing = [
+                "It is about `term` in this chosen use",
+                "do not describe their people, objects, or place",
+                "rewrite a hint that only describes a scene",
+            ]
+            .into_iter()
+            .filter(|rule| !prompt.contains(rule));
+            let scenic = [
+                "scene cue",
+                "one observable action, object, or circumstance",
+                "Rocks enclose still water",
+            ]
+            .into_iter()
+            .filter(|rule| prompt.contains(rule));
+            missing.chain(scenic).collect::<Vec<_>>()
+        });
+        assert!(
+            faults.iter().all(Vec::is_empty),
+            "a card prompt still asks the hint to describe a scene instead of the word: {faults:?}"
         );
     }
 
@@ -1084,10 +1114,6 @@ mod tests {
                         .expect("source language label must render"),
                 ),
                 ("{hint_length}", String::from(examples.hint_length())),
-                (
-                    "{hint_examples}",
-                    examples.hint().expect("hint examples must render"),
-                ),
                 (
                     "{context_examples}",
                     examples.context().expect("context examples must render"),

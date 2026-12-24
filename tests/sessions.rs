@@ -561,8 +561,8 @@ fn metered_generation_gemini(cell: PathBuf) -> (String, Arc<GenerationCalls>) {
                 let request = complete_request(&mut stream);
                 let sound = request.contains("gemini-3.8-flash-tts");
                 let phonetics = request.contains("Verify only the two IPA fields");
-                let explanation = request.contains("You write the explanation shown")
-                    || request.contains("You are the editor of the explanations");
+                let explanation = request.contains("Your task is to write this explanation")
+                    || request.contains("Your task is to check a finished explanation");
                 if sound {
                     counted.sound.fetch_add(1, Ordering::SeqCst);
                 } else if phonetics {

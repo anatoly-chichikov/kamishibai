@@ -1561,7 +1561,6 @@ fn language_templates_cannot_embed_concrete_language_examples() {
     let templates = [
         include_str!("../assets/explanation_task.txt"),
         include_str!("../assets/explanation_edit.txt"),
-        include_str!("../assets/explanation_senses.txt"),
     ];
     assert!(
         templates.into_iter().all(|template| template
