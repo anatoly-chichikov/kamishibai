@@ -103,15 +103,6 @@
           "good": "Shows that something will happen later."
         }
       ],
-      "hint": {
-        "bad": [
-          "Used when politely asking for something.",
-          "Means tired.",
-          "Common in business contexts."
-        ],
-        "good": "Rocks enclose still water where a small boat rests.",
-        "contrast": "\"<near target word>\" has …; here, …"
-      },
       "context": {
         "headers": [
           "Meaning.",
@@ -244,15 +235,6 @@
           "good": "说明某件事会在以后发生。"
         }
       ],
-      "hint": {
-        "bad": [
-          "用于礼貌地请求某物。",
-          "意思是疲倦。",
-          "常见于商务语境。"
-        ],
-        "good": "岩石环绕着平静的水面，一艘小船停在其中。",
-        "contrast": "「<near target word>」……；这里……"
-      },
       "context": {
         "headers": ["含义", "常见场景", "不适用的场合", "细微差别"],
         "rarity": "罕见，多见于古典散文",
@@ -382,15 +364,6 @@
           "good": "Muestra que algo pasará más tarde."
         }
       ],
-      "hint": {
-        "bad": [
-          "Se usa para pedir algo con cortesía.",
-          "Significa estar cansado.",
-          "Es común en contextos empresariales."
-        ],
-        "good": "Una barca descansa en agua tranquila entre las rocas.",
-        "contrast": "\"<near target word>\" tiene …; aquí …"
-      },
       "context": {
         "headers": [
           "Significado.",
@@ -522,15 +495,6 @@
           "good": "何かがこれから起こることを表します。"
         }
       ],
-      "hint": {
-        "bad": [
-          "丁寧に何かを頼むときに使います。",
-          "疲れているという意味です。",
-          "ビジネスの場面でよく使います。"
-        ],
-        "good": "岩に囲まれた静かな水面に小舟が浮かんでいる。",
-        "contrast": "「<near target word>」には……、こちらには……"
-      },
       "context": {
         "headers": ["意味", "どこで耳にするか", "不自然な場面", "ニュアンス"],
         "rarity": "まれで、古典的な散文に見られる",
@@ -659,15 +623,6 @@
           "good": "Montre que quelque chose arrivera plus tard."
         }
       ],
-      "hint": {
-        "bad": [
-          "S’emploie pour demander quelque chose poliment.",
-          "Signifie être fatigué.",
-          "Courant dans les contextes professionnels."
-        ],
-        "good": "Une barque repose sur l’eau calme entre les rochers.",
-        "contrast": "«<near target word>» montre… ; ici…"
-      },
       "context": {
         "headers": [
           "Sens.",
@@ -802,15 +757,6 @@
           "good": "Zeigt, dass etwas später passieren wird."
         }
       ],
-      "hint": {
-        "bad": [
-          "Wird für eine höfliche Bitte verwendet.",
-          "Bedeutet müde.",
-          "Ist im Geschäftsumfeld üblich."
-        ],
-        "good": "Zwischen Felsen liegt ein kleines Boot auf ruhigem Wasser.",
-        "contrast": "„<near target word>“ zeigt …; hier …"
-      },
       "context": {
         "headers": [
           "Bedeutung.",
@@ -948,15 +894,6 @@
           "good": "Показывает, что что-то произойдёт позже."
         }
       ],
-      "hint": {
-        "bad": [
-          "Используется, когда вежливо о чём-то просят.",
-          "Означает усталость.",
-          "Часто встречается в деловом контексте."
-        ],
-        "good": "Небольшая лодка стоит на тихой воде между скалами.",
-        "contrast": "«<near target word>»: …; здесь — …"
-      },
       "context": {
         "headers": [
           "Значение.",
@@ -1101,15 +1038,6 @@
           "good": "Indica che qualcosa succederà più tardi."
         }
       ],
-      "hint": {
-        "bad": [
-          "Si usa per chiedere qualcosa con cortesia.",
-          "Significa essere stanco.",
-          "È comune nei contesti aziendali."
-        ],
-        "good": "Una barca galleggia sull’acqua calma tra le rocce.",
-        "contrast": "«<near target word>» mostra …; qui …"
-      },
       "context": {
         "headers": [
           "Significato.",
@@ -1243,15 +1171,6 @@
           "good": "Mostra que algo vai acontecer mais tarde."
         }
       ],
-      "hint": {
-        "bad": [
-          "Usa-se para pedir algo educadamente.",
-          "Significa estar cansado.",
-          "É comum em contextos empresariais."
-        ],
-        "good": "Um barco repousa na água calma entre as rochas.",
-        "contrast": "\"<near target word>\" mostra …; aqui …"
-      },
       "context": {
         "headers": [
           "Significado.",
@@ -1384,15 +1303,6 @@
           "good": "Δείχνει ότι κάτι θα συμβεί αργότερα."
         }
       ],
-      "hint": {
-        "bad": [
-          "Χρησιμοποιείται όταν ζητάμε κάτι ευγενικά.",
-          "Σημαίνει κουρασμένος.",
-          "Είναι συχνό σε επαγγελματικά συμφραζόμενα."
-        ],
-        "good": "Μια βάρκα επιπλέει σε ήρεμα νερά ανάμεσα σε βράχους.",
-        "contrast": "«<near target word>»: …· εδώ, …"
-      },
       "context": {
         "headers": [
           "Σημασία.",
@@ -1526,15 +1436,6 @@
           "good": "Laat zien dat iets later zal gebeuren."
         }
       ],
-      "hint": {
-        "bad": [
-          "Wordt gebruikt om beleefd iets te vragen.",
-          "Betekent moe.",
-          "Komt vaak voor in zakelijke contexten."
-        ],
-        "good": "Een bootje drijft op rustig water tussen de rotsen.",
-        "contrast": "‘<near target word>’ toont …; hier …"
-      },
       "context": {
         "headers": [
           "Betekenis.",
@@ -1667,15 +1568,6 @@
           "good": "어떤 일이 나중에 일어난다는 뜻이에요."
         }
       ],
-      "hint": {
-        "bad": [
-          "무언가를 정중하게 부탁할 때 씁니다.",
-          "피곤하다는 뜻입니다.",
-          "업무 상황에서 흔히 씁니다."
-        ],
-        "good": "바위 사이 잔잔한 물 위에 작은 배가 떠 있다.",
-        "contrast": "‘<near target word>’ 쪽엔 …이 있고, 이쪽엔 …이 있다"
-      },
       "context": {
         "headers": ["뜻.", "자연스럽게 쓰는 상황.", "어색해지는 상황.", "말맛과 뉘앙스."],
         "rarity": "드문 표현으로, 주로 옛 문학의 산문에서 보임",
@@ -1798,15 +1690,6 @@
           "good": "Bir şeyin daha sonra olacağını anlatır."
         }
       ],
-      "hint": {
-        "bad": [
-          "Kibarca bir şey isterken kullanılır.",
-          "Yorgun olmak demektir.",
-          "İş ortamında yaygın kullanılır."
-        ],
-        "good": "Kayaların arasında, durgun suda küçük bir tekne duruyor.",
-        "contrast": "“<near target word>” tarafında …; burada …"
-      },
       "context": {
         "headers": ["Anlamı.", "Doğal kullanıldığı yer.", "Yadırganacağı yer.", "Söyleyiş inceliği."],
         "rarity": "seyrek; daha çok eski edebî metinlerde geçer",
@@ -1929,15 +1812,6 @@
           "good": "Pokazuje, że coś wydarzy się później."
         }
       ],
-      "hint": {
-        "bad": [
-          "Używane przy uprzejmym proszeniu o coś.",
-          "Oznacza zmęczenie.",
-          "Częste w sytuacjach zawodowych."
-        ],
-        "good": "Mała łódka unosi się na spokojnej wodzie między skałami.",
-        "contrast": "„<near target word>” ukazuje…; tutaj…"
-      },
       "context": {
         "headers": ["Znaczenie.", "Naturalny kontekst.", "Kontekst, w którym razi.", "Odcień znaczeniowy."],
         "rarity": "rzadkie; spotykane głównie w dawnej prozie",
@@ -2063,15 +1937,6 @@
           "good": "Показує, що щось станеться пізніше."
         }
       ],
-      "hint": {
-        "bad": [
-          "Уживається для ввічливого прохання.",
-          "Означає втому.",
-          "Часто трапляється в діловому контексті."
-        ],
-        "good": "Між скелями на тихій воді стоїть невеликий човен.",
-        "contrast": "«<near target word>» показує…; тут…"
-      },
       "context": {
         "headers": ["Значення.", "Природний контекст.", "Недоречний контекст.", "Смисловий відтінок."],
         "rarity": "рідковживане; переважно трапляється в давній художній прозі",
@@ -2194,15 +2059,6 @@
           "good": "Menunjukkan bahwa sesuatu akan terjadi nanti."
         }
       ],
-      "hint": {
-        "bad": [
-          "Dipakai saat meminta sesuatu dengan sopan.",
-          "Berarti merasa lelah.",
-          "Umum dalam konteks profesional."
-        ],
-        "good": "Perahu kecil mengapung di air tenang di antara bebatuan.",
-        "contrast": "“<near target word>” menampilkan…; di sini…"
-      },
       "context": {
         "headers": ["Makna.", "Konteks yang wajar.", "Konteks yang terasa janggal.", "Nuansa pemakaian."],
         "rarity": "jarang; terutama ditemukan dalam prosa sastra lama",
@@ -2325,15 +2181,6 @@
           "good": "बताता है कि कुछ बाद में होगा।"
         }
       ],
-      "hint": {
-        "bad": [
-          "विनम्रता से कुछ माँगते समय इसका प्रयोग होता है।",
-          "इसका अर्थ थका हुआ है।",
-          "व्यावसायिक संदर्भों में यह आम है।"
-        ],
-        "good": "चट्टानों के बीच शांत पानी में छोटी नाव तैर रही है।",
-        "contrast": "“<near target word>” में … है; यहाँ … है"
-      },
       "context": {
         "headers": ["अर्थ।", "स्वाभाविक प्रयोग।", "जहाँ प्रयोग अटपटा लगे।", "भाव और लहजा।"],
         "rarity": "दुर्लभ; मुख्यतः पुराने साहित्यिक गद्य में मिलता है",
@@ -2455,15 +2302,6 @@
           "good": "يعني أن شيئًا سيحدث لاحقًا."
         }
       ],
-      "hint": {
-        "bad": [
-          "تُستخدم عند طلب شيء بأدب.",
-          "تعني الشعور بالتعب.",
-          "شائعة في السياقات المهنية."
-        ],
-        "good": "قارب صغير يطفو على ماء هادئ بين الصخور.",
-        "contrast": "في «<near target word>» …؛ وهنا …"
-      },
       "context": {
         "headers": ["المعنى.", "موضع الاستعمال الطبيعي.", "موضع لا يلائمه.", "الإيحاء والأسلوب."],
         "rarity": "نادر، ويظهر غالبًا في النثر التراثي",
@@ -2585,15 +2423,6 @@
           "good": "บอกว่าจะมีบางอย่างเกิดขึ้นทีหลัง"
         }
       ],
-      "hint": {
-        "bad": [
-          "ใช้เมื่อต้องการขอบางสิ่งอย่างสุภาพ",
-          "หมายถึงรู้สึกเหนื่อย",
-          "พบบ่อยในบริบทการทำงาน"
-        ],
-        "good": "เรือลำเล็กลอยอยู่บนน้ำสงบระหว่างโขดหิน",
-        "contrast": "“<near target word>”มี…ส่วนภาพนี้มี…"
-      },
       "context": {
         "headers": ["ความหมาย", "บริบทที่ใช้ได้เป็นธรรมชาติ", "บริบทที่ฟังดูไม่เข้าที่", "น้ำเสียงและนัย"],
         "rarity": "พบน้อยและมักปรากฏในร้อยแก้ววรรณกรรมเก่า",
@@ -2716,15 +2545,6 @@
           "good": "מראה שמשהו יקרה אחר כך."
         }
       ],
-      "hint": {
-        "bad": [
-          "משמש כשמבקשים משהו בנימוס.",
-          "פירושו להיות עייף.",
-          "נפוץ בהקשרים מקצועיים."
-        ],
-        "good": "סירה קטנה צפה במים שקטים בין הסלעים.",
-        "contrast": "בתמונה עם <near target word> רואים…, ואילו כאן…"
-      },
       "context": {
         "headers": ["משמעות.", "הקשר טבעי.", "הקשר שבו זה צורם.", "גוון ומשלב."],
         "rarity": "נדיר, ומופיע בעיקר בפרוזה ספרותית ישנה",
@@ -2847,15 +2667,6 @@
           "good": "Cho biết một việc sẽ xảy ra sau này."
         }
       ],
-      "hint": {
-        "bad": [
-          "Dùng khi lịch sự yêu cầu điều gì đó.",
-          "Có nghĩa là mệt.",
-          "Thường gặp trong bối cảnh công việc."
-        ],
-        "good": "Thuyền nhỏ nổi giữa những tảng đá trên mặt nước lặng.",
-        "contrast": "“<near target word>” có…; ở đây…"
-      },
       "context": {
         "headers": ["Nghĩa.", "Ngữ cảnh dùng tự nhiên.", "Ngữ cảnh nghe gượng.", "Sắc thái và văn phong."],
         "rarity": "hiếm, chủ yếu gặp trong văn xuôi văn chương xưa",
@@ -2979,15 +2790,6 @@
           "good": "Ukazuje, že se něco stane později."
         }
       ],
-      "hint": {
-        "bad": [
-          "Používá se při zdvořilé žádosti o něco.",
-          "Znamená únavu.",
-          "Časté v pracovních situacích."
-        ],
-        "good": "Mezi skalami pluje malý člun po klidné vodě.",
-        "contrast": "„<near target word>“ ukazuje…; tady…"
-      },
       "context": {
         "headers": ["Význam.", "Přirozený kontext.", "Kontext, kde působí nepatřičně.", "Významový odstín."],
         "rarity": "zřídka; hlavně ve starší próze",
@@ -3138,15 +2940,6 @@
           "good": "Pokazuje da će se nešto desiti kasnije."
         }
       ],
-      "hint": {
-        "bad": [
-          "Koristi se pri ljubaznoj molbi.",
-          "Znači umoran.",
-          "Često u poslovnom govoru."
-        ],
-        "good": "Stene okružuju mirnu vodu gde stoji mali čamac.",
-        "contrast": "\"<near target word>\" ima …; ovde, …"
-      },
       "context": {
         "headers": [
           "Značenje.",
@@ -3306,15 +3099,6 @@
           "good": "აჩვენებს, რომ რაღაც მოგვიანებით მოხდება."
         }
       ],
-      "hint": {
-        "bad": [
-          "გამოიყენება თავაზიანი თხოვნისას.",
-          "ნიშნავს დაღლილს.",
-          "ხშირია საქმიან საუბარში."
-        ],
-        "good": "კლდეებით შემოსაზღვრულ წყნარ წყალში პატარა ნავი დგას.",
-        "contrast": "\"<near target word>\" გულისხმობს …; აქ კი …"
-      },
       "context": {
         "headers": [
           "მნიშვნელობა.",
@@ -3475,15 +3259,6 @@
           "good": "Ցույց է տալիս, որ մի բան ավելի ուշ կլինի։"
         }
       ],
-      "hint": {
-        "bad": [
-          "Օգտագործվում է քաղաքավարի խնդրանքի ժամանակ։",
-          "Նշանակում է հոգնած։",
-          "Հաճախ է գործածվում գործնական խոսքում։"
-        ],
-        "good": "Ժայռերով շրջապատված հանդարտ ջրում փոքրիկ նավակ է կանգնած։",
-        "contrast": "«<near target word>»-ը … է, իսկ այստեղ՝ …"
-      },
       "context": {
         "headers": [
           "Իմաստը.",
@@ -3644,15 +3419,6 @@
           "good": "نشان می‌دهد چیزی بعداً رخ می‌دهد."
         }
       ],
-      "hint": {
-        "bad": [
-          "هنگام درخواست مؤدبانه به کار می‌رود.",
-          "یعنی خسته.",
-          "در محیط کاری رایج است."
-        ],
-        "good": "صخره‌ها آب آرامی را فراگرفته‌اند که قایقی کوچک در آن است.",
-        "contrast": "«<near target word>» … دارد؛ اینجا …"
-      },
       "context": {
         "headers": [
           "معنی.",
@@ -3813,15 +3579,6 @@
           "good": "Visar att något kommer att hända senare."
         }
       ],
-      "hint": {
-        "bad": [
-          "Används vid en artig förfrågan.",
-          "Betyder trött.",
-          "Vanligt i affärssammanhang."
-        ],
-        "good": "Klippor omger stilla vatten där en liten båt ligger.",
-        "contrast": "\"<near target word>\" har …; här …"
-      },
       "context": {
         "headers": [
           "Betydelse.",
@@ -3985,15 +3742,6 @@
           "good": "Arată că ceva se va întâmpla mai târziu."
         }
       ],
-      "hint": {
-        "bad": [
-          "Folosit pentru o cerere politicoasă.",
-          "Înseamnă obosit.",
-          "Frecvent în contexte de afaceri."
-        ],
-        "good": "Stâncile înconjoară apa liniștită unde stă o barcă mică.",
-        "contrast": "„<near target word>” are …; aici, …"
-      },
       "context": {
         "headers": [
           "Sens.",
@@ -4154,15 +3902,6 @@
           "good": "Azt mutatja, hogy valami később történik."
         }
       ],
-      "hint": {
-        "bad": [
-          "Udvarias kérésnél használatos.",
-          "Azt jelenti, fáradt.",
-          "Üzleti környezetben gyakori."
-        ],
-        "good": "Sziklák veszik körül a nyugodt vizet, ahol egy kis csónak áll.",
-        "contrast": "A „<near target word>” …; itt viszont …"
-      },
       "context": {
         "headers": [
           "Jelentés.",
@@ -4323,15 +4062,6 @@
           "good": "Osoittaa, että jotain tapahtuu myöhemmin."
         }
       ],
-      "hint": {
-        "bad": [
-          "Käytetään kohteliaassa pyynnössä.",
-          "Tarkoittaa väsynyttä.",
-          "Yleinen liike-elämässä."
-        ],
-        "good": "Kalliot ympäröivät tyyntä vettä, jossa pieni vene lepää.",
-        "contrast": "Sanalla ”<near target word>” on …; tässä …"
-      },
       "context": {
         "headers": [
           "Merkitys.",
@@ -4488,15 +4218,6 @@
           "good": "Dīcit quid posteā futūrum sit."
         }
       ],
-      "hint": {
-        "bad": [
-          "Dīcitur cum aliquid petitur.",
-          "Significat fessum.",
-          "Saepe in negōtiīs dīcitur."
-        ],
-        "good": "Saxa aquam quiētam cingunt, ubi parva nāvis stat.",
-        "contrast": "\"<near target word>\" … significat; hīc …"
-      },
       "context": {
         "headers": [
           "Significātiō.",
