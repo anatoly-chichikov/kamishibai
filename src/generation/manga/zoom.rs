@@ -29,11 +29,10 @@ pub(crate) fn literal_zoom_crops(encoded: &[u8]) -> Result<Vec<Vec<u8>>> {
     let mut crops = Vec::with_capacity(usize::try_from(GRID * GRID)?);
     for y in origins {
         for x in origins {
-            let crop = source.view(x, y, edge, edge).to_image();
-            let enlarged =
-                image::imageops::resize(&crop, OUTPUT_EDGE, OUTPUT_EDGE, FilterType::Lanczos3);
+            let crop = DynamicImage::ImageLuma8(source.view(x, y, edge, edge).to_image());
+            let enlarged = crop.resize_exact(OUTPUT_EDGE, OUTPUT_EDGE, FilterType::Lanczos3);
             let mut encoded = Cursor::new(Vec::new());
-            DynamicImage::ImageLuma8(enlarged).write_to(&mut encoded, ImageFormat::Png)?;
+            enlarged.write_to(&mut encoded, ImageFormat::Png)?;
             crops.push(encoded.into_inner());
         }
     }
@@ -44,7 +43,9 @@ pub(crate) fn literal_zoom_crops(encoded: &[u8]) -> Result<Vec<Vec<u8>>> {
 mod tests {
     use std::io::Cursor;
 
-    use image::{DynamicImage, GrayImage, ImageFormat, Luma};
+    use image::{
+        DynamicImage, GenericImageView, GrayImage, ImageFormat, Luma, imageops::FilterType,
+    };
 
     use super::literal_zoom_crops;
 
@@ -89,6 +90,31 @@ mod tests {
             ),
             (9, vec![(1024, 1024); 9], values.to_vec()),
             "zoom crops lost row-major coverage, output scale, or source-region identity"
+        );
+    }
+
+    #[test]
+    fn a_zoom_crop_cannot_differ_by_a_byte_from_the_plain_enlargement() {
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let source = GrayImage::from_fn(1024, 1024, |_, _| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            Luma([seed.to_le_bytes()[3]])
+        });
+        let part = source.view(320, 320, 384, 384).to_image();
+        let enlarged = image::imageops::resize(&part, 1024, 1024, FilterType::Lanczos3);
+        let [picture, plain] = [source, enlarged].map(|image| {
+            let mut encoded = Cursor::new(Vec::new());
+            DynamicImage::ImageLuma8(image)
+                .write_to(&mut encoded, ImageFormat::Png)
+                .expect("a noisy image must encode");
+            encoded.into_inner()
+        });
+        let crops = literal_zoom_crops(&picture).expect("noisy crops must encode");
+        assert!(
+            crops[4] == plain,
+            "the inspected crop is not the plain enlargement of its part of the picture"
         );
     }
 
