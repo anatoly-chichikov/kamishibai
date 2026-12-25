@@ -37,8 +37,8 @@ use super::prompts::{
     render_intake_prompt, render_phonetics_prompt,
 };
 use super::protocol::{
-    GeminiApiError, GenerationConfig, RejectedReply, Request, Response, ThinkingLevel, api_error,
-    diagnosis as gemini_diagnosis, unfence,
+    GeminiApiError, GenerationConfig, RejectedReply, Request, Response, ThinkingLevel,
+    UnusableReply, api_error, diagnosis as gemini_diagnosis, unfence,
 };
 use super::scene::compose;
 use crate::generation::{SceneMode, VisualFailure, VisualResult};
@@ -460,11 +460,10 @@ where
             )
             .map_err(|error| error.context("scene feature extraction request failed"))?;
         let lenient = attempt.saturating_add(1) >= ARTIFACT_ATTEMPT_CEILING;
-        let features = registry.decode_features_lenient(unfence(feature_raw.trim()), lenient)?;
         let selection = registry
-            .eligible(&features)?
-            .rank()?
-            .select(term, attempt)?;
+            .decode_features_lenient(unfence(feature_raw.trim()), lenient)
+            .and_then(|features| registry.eligible(&features)?.rank()?.select(term, attempt))
+            .map_err(UnusableReply::new)?;
         let composer_card = selection.composer_card()?;
         let composer =
             render_layout_scene(language, term, sentence, selection.json(), &composer_card)?;
@@ -790,6 +789,24 @@ where
     where
         F: FnMut(CostRecord) -> Result<()>,
     {
+        self.generate_draft_meta_settled(draft, request, observe, |_| Ok(()))
+    }
+
+    /// Build the same meta, showing its settled sentence before the explanation is written.
+    ///
+    /// Whatever is learned later changes only the explanation, never the sentence or its
+    /// transcription. A failure of `settled` ends the attempt before the explanation is bought.
+    pub(crate) fn generate_draft_meta_settled<F, S>(
+        &self,
+        draft: &CardDraft,
+        request: Option<&SentenceLabelSelection>,
+        observe: F,
+        settled: S,
+    ) -> Result<CardMeta>
+    where
+        F: FnMut(CostRecord) -> Result<()>,
+        S: FnOnce(&CardMeta) -> Result<()>,
+    {
         let catalog = catalog();
         let prompt = render_card_meta_prompt(draft, request, &catalog)?;
         let senses = prioritized_senses(draft);
@@ -818,6 +835,7 @@ where
             }
         }
         let meta = self.phonetics_observed(draft, meta, draft.pair(), &mut attempt)?;
+        settled(&meta)?;
         self.explanation_observed(
             draft,
             meta,
@@ -1418,10 +1436,10 @@ where
             .into());
         }
         if raw.trim().is_empty() {
-            return Err(anyhow!(
+            return Err(UnusableReply::new(anyhow!(
                 "No text content in Gemini response after {finish}: {}",
                 diagnosis(&metered.response)
-            )
+            ))
             .into());
         }
         Ok((raw, finish))

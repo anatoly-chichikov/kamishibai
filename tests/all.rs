@@ -31,6 +31,7 @@ mod language_context;
 mod language_flow;
 mod learning_target;
 mod new_languages;
+mod pace;
 mod paths;
 mod plugged_parts;
 mod profile;

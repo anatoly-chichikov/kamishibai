@@ -5,6 +5,8 @@ use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::generation::VisualFailure;
+
 /// One protocol request to the Gemini API.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub(super) struct Request {
@@ -961,6 +963,31 @@ impl fmt::Display for RejectedReply {
 }
 
 impl Error for RejectedReply {}
+
+/// A failure caused by a reply that did arrive but could not be used.
+///
+/// Asking again is another attempt, unlike a request nobody answered. The message and the causes
+/// of the original failure stay as they were.
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+pub(crate) struct UnusableReply {
+    source: anyhow::Error,
+}
+
+impl UnusableReply {
+    /// Mark one failure without changing what it says.
+    pub(crate) fn new(source: impl Into<anyhow::Error>) -> Self {
+        Self {
+            source: source.into(),
+        }
+    }
+}
+
+impl From<UnusableReply> for VisualFailure {
+    fn from(error: UnusableReply) -> Self {
+        Self::Failed(error.into())
+    }
+}
 
 /// Convert one error body into a typed anyhow error.
 pub(super) fn api_error(http_status: u16, body: &str) -> anyhow::Error {

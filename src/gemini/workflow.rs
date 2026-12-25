@@ -7,6 +7,7 @@ use crate::application::{CardUseCases, CardWorkflow, GenerationCostLedger};
 use crate::generation::GeminiCardProduction;
 use crate::generation::manga::NativeOutput;
 use crate::languages::catalog;
+use crate::models::Pace;
 use crate::publishing::{StudyPackagePublisher, SystemPublicationClock};
 
 use super::{GeminiAccess, GeminiClient, GeminiUnderstanding, HttpTransport};
@@ -27,6 +28,18 @@ pub fn workflow(
     output: PathBuf,
     ledger: Option<Arc<dyn GenerationCostLedger>>,
 ) -> impl CardUseCases + Clone {
+    paced(client, cache, output, ledger, Pace::in_turn())
+}
+
+/// Compose the same workflow at the pace its application chose.
+#[must_use]
+pub(crate) fn paced(
+    client: GeminiClient<HttpTransport>,
+    cache: PathBuf,
+    output: PathBuf,
+    ledger: Option<Arc<dyn GenerationCostLedger>>,
+    pace: Pace,
+) -> impl CardUseCases + Clone {
     let cache = cache.join("profiles").join(client.profile_identity());
     let access = GeminiAccess::from_client(client);
     CardWorkflow::new(
@@ -37,7 +50,8 @@ pub fn workflow(
             access,
             ledger,
             NativeOutput::Preserve,
-        ),
+        )
+        .with_pace(pace),
         StudyPackagePublisher::new(cache, output, SystemPublicationClock),
     )
 }

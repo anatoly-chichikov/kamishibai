@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.23.0
+
+- New cards take less time. The voice and the scene are made while the explanation is still being written, and the three checks of a drawn picture run at once. A picture rejected by its first check now also pays for the other two.
+- Applications that embed the crate keep the strict order of steps and can choose either overlap on its own with `Parts::with_pace`. This is experimental.
+
 ## 1.22.0
 
 - Card explanations tell one thought with its reason in each section before any example. The request no longer carries ready-made sample cards. Existing cards keep their explanations.

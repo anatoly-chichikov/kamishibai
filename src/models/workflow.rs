@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anyhow::{Result, bail};
 
-use super::{Look, ModelProvider};
+use super::{Look, ModelProvider, Pace};
 use crate::application::{CardUseCases, GenerationCostLedger};
 use crate::gemini::{EmbeddedPrompts, GeminiClient, GeminiProfile, PromptPolicy};
 
@@ -15,6 +15,7 @@ use crate::gemini::{EmbeddedPrompts, GeminiClient, GeminiProfile, PromptPolicy};
 pub struct Parts {
     look: Look,
     prompts: Arc<dyn PromptPolicy>,
+    pace: Pace,
 }
 
 impl Parts {
@@ -22,7 +23,20 @@ impl Parts {
     /// Experimental embedding API; compatibility is not guaranteed.
     #[must_use]
     pub fn new(look: Look, prompts: Arc<dyn PromptPolicy>) -> Self {
-        Self { look, prompts }
+        Self {
+            look,
+            prompts,
+            pace: Pace::in_turn(),
+        }
+    }
+
+    /// Choose which independent steps of one card overlap; by default none do.
+    ///
+    /// The pace never changes what is asked or kept, so it stays out of the cache identity.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn with_pace(self, pace: Pace) -> Self {
+        Self { pace, ..self }
     }
 }
 
@@ -62,7 +76,9 @@ pub fn workflow(
 ) -> Result<impl CardUseCases + Clone> {
     let client =
         GeminiClient::from_provider(provider, profile(identity, parts.prompts)?, parts.look);
-    Ok(crate::gemini::workflow(client, cache, output, ledger))
+    Ok(crate::gemini::paced(
+        client, cache, output, ledger, parts.pace,
+    ))
 }
 
 fn profile(identity: &str, prompts: Arc<dyn PromptPolicy>) -> Result<GeminiProfile> {

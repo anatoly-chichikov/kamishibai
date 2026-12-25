@@ -55,6 +55,24 @@ impl MetadataProduction {
         request: Option<&SentenceLabelSelection>,
         slot: Option<usize>,
     ) -> ArtifactAttempt<(CardMeta, Option<ArtifactFile>)> {
+        self.generate_announced(draft, request, slot, None::<fn(&CardMeta)>)
+    }
+
+    /// Do the same, announcing the sentence of a card without stored metadata once it is settled.
+    ///
+    /// The explanation is still unwritten then. Media left by any earlier sentence are gone
+    /// and their leases are free, so the caller may start making new ones at once. A cached
+    /// card and a regeneration of stored metadata finish without an announcement.
+    pub(super) fn generate_announced<S>(
+        &self,
+        draft: &CardDraft,
+        request: Option<&SentenceLabelSelection>,
+        slot: Option<usize>,
+        announce: Option<S>,
+    ) -> ArtifactAttempt<(CardMeta, Option<ArtifactFile>)>
+    where
+        S: FnOnce(&CardMeta),
+    {
         let cell = CardCell::for_draft(self.cache.clone(), draft);
         let cache = cell.cache();
         let visual = match cache.visual(visual_revision()) {
@@ -93,20 +111,43 @@ impl MetadataProduction {
             Ok(None) => {}
             Err(error) => return ArtifactAttempt::unmetered(Err(error)),
         }
-        let _dependents = match DependentGuards::hold(&cache, &visual) {
-            Ok(dependents) => dependents,
+        let mut dependents = match DependentGuards::hold(&cache, &visual) {
+            Ok(dependents) => Some(dependents),
             Err(error) => return ArtifactAttempt::unmetered(Err(error)),
         };
         let client = match self.access.client() {
             Ok(client) => client,
             Err(error) => return ArtifactAttempt::unmetered(Err(error)),
         };
+        let announce = announce.filter(|_| !cache.exists(META_FILE));
         let costs = self.costs.recorder(cache.clone(), Artifact::Meta, slot);
         let result = client
-            .generate_draft_meta_observed(draft, request, |record| costs.push(record))
+            .generate_draft_meta_settled(
+                draft,
+                request,
+                |record| costs.push(record),
+                |meta| {
+                    if let Some(announce) = announce {
+                        clear_for_meta_refresh(&cache, &visual)?;
+                        dependents = None;
+                        announce(meta);
+                    }
+                    Ok(())
+                },
+            )
             .and_then(|meta| {
-                self.replace_generated_at(&cell, &cache, &visual, draft, &meta)
-                    .map(|file| (meta, Some(file)))
+                let file = match &dependents {
+                    Some(_) => self.replace_generated_at(&cell, &cache, &visual, draft, &meta),
+                    None => self.replace_meta_at(
+                        &cell,
+                        draft.term(),
+                        draft.understanding(),
+                        draft.pair(),
+                        &meta,
+                        false,
+                    ),
+                }?;
+                Ok((meta, Some(file)))
             });
         match costs.cumulative(false) {
             Ok(cost) => ArtifactAttempt::new(result, cost),

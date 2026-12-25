@@ -157,6 +157,21 @@ impl ModelProvider for Studio {
     }
 }
 
+/// Give the ready answer to any request of a workflow.
+pub(super) fn answer(request: ModelRequest) -> Result<ModelOutput> {
+    let (output, _) = Studio::refusing(0).generate(request)?.into_parts();
+    Ok(output)
+}
+
+/// Plug a stranger's style and gentle world at once.
+pub(super) fn look() -> Look {
+    Look::new(
+        Arc::new(Watercolor),
+        Some(Arc::new(Cranes::new())),
+        Resend::Automatic,
+    )
+}
+
 fn framed() -> Result<Vec<u8>> {
     let mut image = image::GrayImage::from_pixel(1024, 1024, image::Luma([255]));
     for y in 20..1004 {
