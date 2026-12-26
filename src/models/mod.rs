@@ -2,6 +2,7 @@
 
 mod look;
 mod pace;
+mod scene;
 mod workflow;
 
 use anyhow::Result;
@@ -41,9 +42,12 @@ pub enum GenerationStage {
     Speech,
 }
 
+pub use crate::generation::manga::PanelGrid;
+pub use crate::generation::storyboard::MangaStoryboard;
 use crate::session::CostRecord;
-pub use look::{Look, MangaInk, PictureStyle, Resend, SoftWorld};
+pub use look::{DrawnPage, Look, MangaInk, PageFault, PageRule, PictureStyle, Resend, SoftWorld};
 pub use pace::Pace;
+pub use scene::{SceneAuthor, SceneDesk, SceneDraft, SceneQuestion};
 pub use workflow::{Parts, cache_root, workflow};
 
 /// Execute one model request without owning card prompts, validation, or retries.

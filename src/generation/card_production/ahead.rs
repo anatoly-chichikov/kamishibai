@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use anyhow::Result;
 
-use crate::gemini::UnusableReply;
+use crate::gemini::{RejectedReply, UnusableReply};
 use crate::models::Pace;
 use crate::session::{
     Artifact, ArtifactAttempt, ArtifactFile, AttemptFault, CardCell, CardDraft, StateFailure,
@@ -163,10 +163,10 @@ impl Kept {
 
 /// Move the spend of one early result onto the text step and decide whether to keep the rest.
 ///
-/// A file and a failure caused by the model's answer are kept: a refusal or a rejected scene
-/// leaves its fault, any other answer to the scene that could not be used is marked as such, and
-/// a paid voice request has always been answered. A request nobody answered is forgotten and
-/// asked again in its turn, so a pause never costs an attempt.
+/// A file and a failure caused by the model's answer are kept: a refusal leaves its fault, the
+/// error itself says when an answer to the scene could not be read or used, and a paid voice
+/// request has always been answered. A request nobody answered is forgotten and asked again in
+/// its turn, so a pause never costs an attempt.
 fn charged<T>(
     text: ArtifactAttempt<T>,
     artifact: Artifact,
@@ -184,7 +184,7 @@ fn charged<T>(
         || artifact == Artifact::Sound && cost.is_some()
         || result
             .as_ref()
-            .is_err_and(|error| error.is::<UnusableReply>());
+            .is_err_and(|error| error.is::<RejectedReply>() || error.is::<UnusableReply>());
     match result {
         Err(error) if error.is::<StateFailure>() => (None, text.failed_with(error)),
         Err(_) if !answered => (None, text),
@@ -382,6 +382,30 @@ mod tests {
                 .take(0, &draft, Artifact::Scene)
                 .is_some_and(|attempt| attempt.error().is_some()),
             "a plan that was paid for but could not be read left the card an extra attempt"
+        );
+    }
+
+    #[test]
+    fn an_answer_nobody_could_read_cannot_be_forgotten_with_its_archive() {
+        let root = folder();
+        let ahead = Ahead::new(root.path().to_path_buf());
+        let draft = draft("Le canard nage");
+        let _ = ahead.settle(
+            0,
+            &draft,
+            ArtifactAttempt::unmetered(Ok(())),
+            broken(None),
+            ArtifactAttempt::new(
+                Err(anyhow!("the plan is not a plan")
+                    .context(RejectedReply::new("scene feature extractor", "a duck"))),
+                price(391),
+            ),
+        );
+        assert!(
+            ahead
+                .take(0, &draft, Artifact::Scene)
+                .is_some_and(|attempt| attempt.error().is_some()),
+            "a paid answer was asked for again because its archive could not be written"
         );
     }
 

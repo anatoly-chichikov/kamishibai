@@ -476,6 +476,16 @@ impl GenerationConfig {
         self.max_output_tokens = Some(tokens);
         self
     }
+
+    /// Return the same controls in plain JSON mode, or nothing when no response schema was set.
+    #[must_use]
+    pub(super) fn without_schema(self) -> Option<Self> {
+        self.response_format.is_some().then(|| Self {
+            response_format: None,
+            response_mime_type: Some(String::from("application/json")),
+            ..self
+        })
+    }
 }
 
 /// Thinking levels used by the built-in Gemini generation stages.

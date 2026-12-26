@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.0
+
+- Applications that embed the crate can plug their own scene author and their own page rule. Both are experimental.
+- `Look::name()` names the scene author and a plugged page rule too. A look with nothing plugged is now `manga-ink+manga-storyboard` instead of `manga-ink`.
+- A page plan the CLI cannot read now stays in the attempt archive, as an unreadable scene already did. Some reasons for refusing a scene are worded differently.
+- The CLI asks for scenes and pictures in the same words as before, and saved cards stay as they are. Words understood by earlier releases are asked again; existing sessions keep their meanings.
+
 ## 1.23.0
 
 - New cards take less time. The voice and the scene are made while the explanation is still being written, and the three checks of a drawn picture run at once. A picture rejected by its first check now also pays for the other two.

@@ -2,6 +2,7 @@
 
 mod border;
 mod contracts;
+mod grid;
 mod illustration;
 mod image_prompt;
 mod monochrome;
@@ -18,6 +19,7 @@ use crate::generation::VisualResult;
 
 pub use border::BorderDetector;
 pub use contracts::{ImageSource, ImageText, Progress, Renderer, SceneText, TextJudge, Translator};
+pub use grid::PanelGrid;
 pub use illustration::Illustration;
 pub(crate) use image_prompt::compile_image_prompt;
 pub(crate) use recall::{FidelityCheck, FidelityReview, LiteralZoomCheck, LiteralZoomReview};

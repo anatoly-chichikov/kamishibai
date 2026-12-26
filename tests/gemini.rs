@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use kamishibai::gemini::{
-    GeminiClient, GeminiProfile, GenerationStage, PromptPolicy, StageModels, Transport,
-    TransportResponse, rejects_key,
+    GeminiClient, GeminiProfile, GenerationStage, PromptPolicy, RejectedReply, StageModels,
+    Transport, TransportResponse, rejects_key,
 };
 use kamishibai::generation::manga::{HiddenRecall, RecallCard, ShownRecall};
 use kamishibai::languages::catalog;
@@ -1433,6 +1433,26 @@ fn scene_generation_repairs_one_truncated_json_closer() -> Result<()> {
         "one unambiguous missing JSON closer discarded an otherwise valid scene"
     );
     Ok(())
+}
+
+/// A page plan that cannot be read travels with its failure to the attempt archive.
+#[test]
+fn an_unreadable_page_plan_cannot_vanish_from_its_failure() {
+    let failure = GeminiClient::new("key", FakeTransport::new(vec![explanation_fallback_body()]))
+        .scene(
+            "English",
+            "sleep",
+            "The cat is sleeping on the windowsill",
+            "en",
+        )
+        .expect_err("a plan in plain words must not become a scene");
+    assert_eq!(
+        failure
+            .downcast_ref::<RejectedReply>()
+            .map(RejectedReply::body),
+        Some("not JSON"),
+        "the archive would not learn what the model answered instead of a page plan"
+    );
 }
 
 /// Dynamic scenes preserve narrative fields while static template roots stay authoritative.

@@ -1,5 +1,5 @@
 kamishibai agent contract
-Release: 1.23.0
+Release: 1.24.0
 
 Overview
 
@@ -32,7 +32,7 @@ kamishibai agent-contract
 
 It prints the contract embedded in the installed binary. Its `Release` always
 matches that binary's application version. The release-pinned remote copy is
-`https://raw.githubusercontent.com/anatoly-chichikov/kamishibai/v1.23.0/llms.txt`;
+`https://raw.githubusercontent.com/anatoly-chichikov/kamishibai/v1.24.0/llms.txt`;
 never use mutable `main/llms.txt` as the installed binary's contract.
 
 Language terminology is fixed:
@@ -206,7 +206,7 @@ from the entries. An explicit `--learning` value is normalized and validated
 before credential lookup, Gemini, cache writes, or session creation. It
 constrains Gemini understanding to that target and must match Gemini's returned
 target. Every explicit target and autodetection use separate understanding-cache
-identities. Understanding cached before 1.23.0 is not reused, so `new` asks for
+identities. Understanding cached before 1.24.0 is not reused, so `new` asks for
 those words again; sessions created earlier keep their senses. `--known` falls
 back to saved config; without either value, the command refuses and points to
 `config --known`.

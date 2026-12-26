@@ -1,12 +1,15 @@
-//! A stranger's parts: their own model, picture style, and gentle world, plugged without touching the core.
+//! A stranger's parts: their own model, picture style, gentle world, scene author, and page rule,
+//! plugged without touching the core.
 
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 use kamishibai::application::{GenerationRun, LearningTarget, Understanding};
+use kamishibai::generation::VisualResult;
 use kamishibai::models::{
-    GenerationStage, Look, ModelOutput, ModelProvider, ModelReply, ModelRequest, Parts,
-    PictureStyle, Resend, SoftWorld,
+    DrawnPage, GenerationStage, Look, ModelOutput, ModelProvider, ModelReply, ModelRequest,
+    PageFault, PageRule, Parts, PictureStyle, Resend, SceneAuthor, SceneDesk, SceneDraft,
+    SceneQuestion, SoftWorld,
 };
 use kamishibai::session::{CardDraft, CostRecord, RawInputBatch};
 use serde_json::Value;
@@ -58,6 +61,47 @@ impl SoftWorld for Cranes {
     }
 }
 
+struct Storyteller;
+
+impl SceneAuthor for Storyteller {
+    fn name(&self) -> &str {
+        "storyteller-v1"
+    }
+
+    fn write(
+        &self,
+        language: &str,
+        term: &str,
+        sentence: &str,
+        _attempt: u8,
+        desk: &mut dyn SceneDesk,
+    ) -> VisualResult<SceneDraft> {
+        let story = desk.ask(SceneQuestion::new(
+            format!("STORYTELLER {language} {term}: {sentence}"),
+            serde_json::json!({"type": "object"}),
+        ))?;
+        Ok(SceneDraft::new(serde_json::from_str(&story)?))
+    }
+}
+
+/// Finds the same fault with every page, however it is drawn.
+struct Grumbler;
+
+impl PageRule for Grumbler {
+    fn name(&self) -> &str {
+        "grumbler-v1"
+    }
+
+    fn fault(&self, scene: &Value, page: &DrawnPage<'_>) -> Option<PageFault> {
+        let (width, height, _) = page.into_parts();
+        let event = &scene["manga_panel"]["semantic_spine"]["literal_event"];
+        Some(PageFault::new(
+            24,
+            format!("{width}x{height} is no size for {event}"),
+        ))
+    }
+}
+
 struct Studio {
     refusals: Mutex<u8>,
     seen: Mutex<Vec<(GenerationStage, String)>>,
@@ -103,6 +147,18 @@ impl ModelProvider for Studio {
                     }
                     GenerationStage::Explanation => super::explanation::cat_response(),
                     GenerationStage::Features => super::gemini::scene_features(),
+                    GenerationStage::Scene if prompt.starts_with("STORYTELLER") => {
+                        serde_json::json!({
+                            "semantic_spine": {"literal_event": "A cat dreams on the windowsill"},
+                            "panels": [{
+                                "semantic_job": "the sleeping cat",
+                                "scene": {
+                                    "description": "The cat sleeps curled on the sill in soft morning light.",
+                                    "subjects": [{"id": "cat", "figure": "a small tabby cat"}]
+                                }
+                            }]
+                        })
+                    }
                     GenerationStage::Scene => super::gemini::dynamic_scene(),
                     GenerationStage::Text => {
                         serde_json::json!({"decision":"ALLOW","evidence":[],"reason":"No writing is visible"})
@@ -329,5 +385,118 @@ fn an_empty_world_socket_cannot_invent_a_gentle_retelling() {
         ),
         (true, 2, 0, 0),
         "a refusal without a plugged world asked for a retelling or left gentle state behind"
+    );
+}
+
+#[test]
+fn a_plugged_author_cannot_share_the_scene_with_the_built_in_requests() {
+    let directory = TempDir::new().expect("temporary job root must exist");
+    let studio = Arc::new(Studio::refusing(0));
+    let drafts = produced(
+        studio.clone(),
+        Look::new(Arc::new(Watercolor), None, Resend::Automatic).with_author(Arc::new(Storyteller)),
+        &directory,
+    );
+    let events = drafts
+        .iter()
+        .filter_map(|draft| draft.artifacts().scene().file())
+        .map(|file| {
+            let scene = std::fs::read(file.path()).expect("a finished scene must stay readable");
+            serde_json::from_slice::<Value>(&scene).expect("a finished scene must decode")
+                ["manga_panel"]["semantic_spine"]
+                .clone()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        (
+            drafts.iter().all(|draft| draft.artifacts().all_ready()),
+            studio.prompts(GenerationStage::Features),
+            studio.prompts(GenerationStage::Scene),
+            events,
+        ),
+        (
+            true,
+            Vec::<String>::new(),
+            vec![String::from(
+                "STORYTELLER Vietnamese mèo: Con mèo ngủ trên bậu cửa sổ"
+            )],
+            vec![serde_json::json!({"literal_event": "A cat dreams on the windowsill"})],
+        ),
+        "the core asked for a scene past the plugged author or changed what the author said"
+    );
+}
+
+#[test]
+fn a_refused_picture_cannot_be_retold_past_the_plugged_author() {
+    let directory = TempDir::new().expect("temporary job root must exist");
+    let studio = Arc::new(Studio::refusing(1));
+    let cranes = Arc::new(Cranes::new());
+    let drafts = produced(
+        studio.clone(),
+        Look::new(
+            Arc::new(Watercolor),
+            Some(cranes.clone()),
+            Resend::Automatic,
+        )
+        .with_author(Arc::new(Storyteller)),
+        &directory,
+    );
+    let told = "STORYTELLER Vietnamese mèo: Con mèo ngủ trên bậu cửa sổ";
+    let unasked = cranes
+        .admitted
+        .lock()
+        .expect("admission log must remain available")
+        .is_empty();
+    assert_eq!(
+        (
+            drafts.iter().all(|draft| draft.artifacts().all_ready()),
+            studio.prompts(GenerationStage::Features),
+            studio.prompts(GenerationStage::Scene),
+            unasked,
+        ),
+        (
+            true,
+            Vec::<String>::new(),
+            vec![
+                String::from(told),
+                format!("{told}\n\nSOFT WORLD\nOnly folded paper cranes act here."),
+            ],
+            false,
+        ),
+        "a refused picture was retold without the plugged author or without the gentle world"
+    );
+}
+
+#[test]
+fn a_page_the_plugged_rule_refuses_cannot_leave_the_card_without_a_picture() {
+    let directory = TempDir::new().expect("temporary job root must exist");
+    let studio = Arc::new(Studio::refusing(0));
+    let drafts = produced(
+        studio.clone(),
+        Look::new(Arc::new(Watercolor), None, Resend::Automatic).with_page_rule(Arc::new(Grumbler)),
+        &directory,
+    );
+    let faults = drafts
+        .iter()
+        .flat_map(|draft| draft.artifacts().picture().faults())
+        .map(|fault| {
+            (
+                String::from(fault.category()),
+                fault
+                    .reason()
+                    .contains("1024x1024 is no size for \"A cat sleeps on the windowsill\""),
+                fault.scorecard().is_some(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        (
+            drafts.iter().all(|draft| draft.artifacts().all_ready()),
+            studio.prompts(GenerationStage::Picture).len(),
+            studio.prompts(GenerationStage::Recall).len(),
+            faults,
+        ),
+        (true, 4, 4, vec![(String::from("topology"), true, true); 3],),
+        "a refused page went unjudged, unexplained, or cost the card its picture"
     );
 }

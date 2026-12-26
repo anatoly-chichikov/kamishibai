@@ -359,27 +359,33 @@ impl LayoutRegistry {
     /// Decode one strict flat feature response using this registry's closed enums.
     #[cfg(test)]
     pub(crate) fn decode_features(&self, raw: &str) -> Result<SceneFeatures> {
-        self.decode_features_lenient(raw, false)
+        let plan = serde_json::from_str::<Value>(raw)
+            .context("layout feature extractor returned invalid JSON")?;
+        self.features(plan, false)
     }
 
-    /// Decode one feature response, optionally relaxing camera-progression quality rules.
+    /// Repair and check one page plan, whoever wrote it, optionally relaxing camera-progression quality rules.
     ///
     /// The lenient final scene attempt keeps every structural rule but stops
     /// rejecting a plan for quality-only camera progression violations, so a
     /// card ships the best available plan instead of failing.
-    pub(crate) fn decode_features_lenient(
-        &self,
-        raw: &str,
-        lenient: bool,
-    ) -> Result<SceneFeatures> {
-        let mut value = serde_json::from_str::<Value>(raw)
-            .context("layout feature extractor returned invalid JSON")?;
+    pub(crate) fn features(&self, mut value: Value, lenient: bool) -> Result<SceneFeatures> {
         normalize_semantic_relation(&mut value)?;
         normalize_coverage_audit(&mut value)?;
         normalize_shots(&mut value)?;
         normalize_camera_arc(&mut value)?;
         validate_features(&value, contract(&self.value)?, lenient)?;
         Ok(SceneFeatures { value, lenient })
+    }
+
+    /// Choose the layout of one scene attempt for its page plan.
+    pub(crate) fn choice(
+        &self,
+        features: &SceneFeatures,
+        term: &str,
+        attempt: u8,
+    ) -> Result<LayoutSelection> {
+        self.eligible(features)?.rank()?.select(term, attempt)
     }
 
     /// Apply deterministic hard filters and return only automatic left-to-right templates.
@@ -3238,8 +3244,8 @@ mod tests {
         raw["shots"][1]["shot_scale"] = json!("wide");
         let strict = registry.decode_features(&raw.to_string()).is_err();
         let features = registry
-            .decode_features_lenient(&raw.to_string(), true)
-            .expect("lenient decode must accept a quality-only camera violation");
+            .features(raw, true)
+            .expect("a lenient plan must keep a quality-only camera violation");
         assert_eq!(
             (strict, registry.eligible(&features).is_ok()),
             (true, true),

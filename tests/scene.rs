@@ -2826,6 +2826,104 @@ fn renderer_ships_a_breakout_page_despite_a_topology_mismatch() -> Result<()> {
     Ok(())
 }
 
+/// Page rule that says the same of every page.
+struct SamePage(Option<kamishibai::models::PageFault>);
+
+impl kamishibai::models::PageRule for SamePage {
+    fn name(&self) -> &str {
+        "same-page-v1"
+    }
+
+    fn fault(
+        &self,
+        _scene: &Value,
+        _page: &kamishibai::models::DrawnPage<'_>,
+    ) -> Option<kamishibai::models::PageFault> {
+        self.0.clone()
+    }
+}
+
+/// Draw one page, judge it with this rule and this review, and return its status and topology penalty.
+fn judged_page(
+    page: GrayImage,
+    fault: Option<kamishibai::models::PageFault>,
+    review: &str,
+) -> Result<(Value, Value)> {
+    let temporary = tempdir()?;
+    let look =
+        kamishibai::models::Look::default().with_page_rule(std::sync::Arc::new(SamePage(fault)));
+    let _ = MangaRenderer::new(
+        QueueSource::new(vec![page]),
+        1,
+        ScriptedRecall::new(&[review]),
+        BorderDetector::new(2, 6, 240, 1),
+    )
+    .with_look(look)
+    .with_attempt_archive(temporary.path().to_path_buf())
+    .render(&active_layout_scene(2, "en"), &mut Recorder::default());
+    let verdict = serde_json::from_str::<Value>(&std::fs::read_to_string(
+        temporary.path().join("attempt-0001.json"),
+    )?)?;
+    Ok((
+        verdict["status"].clone(),
+        verdict["penalties"]["topology"].clone(),
+    ))
+}
+
+/// A page without any gutter ships once the application judges pages by its own rule.
+#[test]
+fn renderer_never_overrules_the_plugged_page_rule_with_the_panel_grid() -> Result<()> {
+    let black = GrayImage::from_pixel(32, 32, Luma([0]));
+    assert_eq!(
+        judged_page(black, None, "zoom-safe")?,
+        (json!("accepted"), json!(0)),
+        "the panel grid sent back a page the plugged rule had accepted"
+    );
+    Ok(())
+}
+
+/// A plugged fault costs its weight, sends a page back from 24 on, and never counts more than 40.
+#[test]
+fn renderer_never_loses_the_weight_of_a_plugged_page_fault() -> Result<()> {
+    let verdicts = [0, 23, 24, 9000]
+        .into_iter()
+        .map(|weight| {
+            let fault = kamishibai::models::PageFault::new(weight, "the drawing hides in a corner");
+            judged_page(rectangular_panels(), Some(fault), "zoom-safe")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    assert_eq!(
+        verdicts,
+        [
+            (json!("accepted"), json!(0)),
+            (json!("accepted"), json!(23)),
+            (json!("rejected"), json!(24)),
+            (json!("rejected"), json!(40)),
+        ],
+        "a fault of the plugged rule was weighed differently than the rule said"
+    );
+    Ok(())
+}
+
+/// A figure stepping out of its panel forgives only the faults their rule lets it forgive.
+#[test]
+fn renderer_never_excuses_a_plugged_fault_against_its_rule() -> Result<()> {
+    let fault = || kamishibai::models::PageFault::new(31, "the drawing hides in a corner");
+    let verdicts = [fault(), fault().excused_by_breakout()]
+        .into_iter()
+        .map(|fault| judged_page(rectangular_panels(), Some(fault), "breakout"))
+        .collect::<Result<Vec<_>>>()?;
+    assert_eq!(
+        verdicts,
+        [
+            (json!("rejected"), json!(31)),
+            (json!("accepted"), json!(8))
+        ],
+        "a breakout excused a fault its rule does not excuse, or did not excuse one it does"
+    );
+    Ok(())
+}
+
 /// A transcribed reading the OCR gate missed scores the attempt but ships it.
 #[test]
 fn renderer_ships_transcribed_writing_the_first_text_gate_missed() -> Result<()> {

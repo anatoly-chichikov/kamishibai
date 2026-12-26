@@ -14,11 +14,11 @@ use serde_json::json;
 
 use super::monochrome::color_detected;
 use super::{
-    BorderDetector, ImageSource, Progress, RecallJudge, RecallReview, Renderer, TextJudge,
-    TextReview, TextReviewGate,
+    BorderDetector, ImageSource, PanelGrid, Progress, RecallJudge, RecallReview, Renderer,
+    TextJudge, TextReview, TextReviewGate,
 };
 use crate::generation::{VisualFailure, VisualResult};
-use crate::models::Look;
+use crate::models::{DrawnPage, Look};
 use crate::session::StateFailure;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -206,11 +206,7 @@ where
         scene: &Value,
         progress: &mut dyn Progress,
     ) -> VisualResult<DynamicImage> {
-        let panels = scene
-            .get("manga_panel")
-            .and_then(|root| root.get("panels"))
-            .and_then(Value::as_array)
-            .map_or(0, Vec::len);
+        let grid = PanelGrid::new(self.border.clone());
         let prompt = self.look.prompt(scene)?;
         if scene
             .pointer("/manga_panel/meta/layout_selection/scene_mode")
@@ -319,21 +315,15 @@ where
                 continue;
             }
             let gray = image.into_luma8();
-            let leveled =
-                (!self.border.borders(&gray).is_empty()).then(|| self.border.repaired(&gray));
-            let measured = leveled.as_ref().unwrap_or(&gray);
+            let page = DrawnPage::new(gray.width(), gray.height(), gray.as_raw())?;
             let mut penalties = Scorecard::default();
             let mut reasons = Vec::new();
-            if has_active_layout(scene) {
-                if !registry_topology_matches(&self.border, scene, measured, panels) {
-                    let (penalty, finding) =
-                        topology_penalty(&self.border, scene, measured, panels);
-                    penalties.topology = penalty;
-                    reasons.push(finding);
-                }
-            } else if requires_gutter(scene, panels) && !self.border.gutter(measured) {
-                penalties.topology = TOPOLOGY_PENALTY;
-                reasons.push(String::from("no white gutter separates the panels"));
+            let mut excusable = false;
+            if let Some(fault) = self.look.fault(scene, &page, &grid) {
+                let (weight, reason, excused) = fault.into_parts();
+                penalties.topology = weight.min(TOPOLOGY_PENALTY);
+                reasons.push(reason);
+                excusable = excused;
             }
             let mut ocr_gate = false;
             if let Some(text) = self.text.as_ref() {
@@ -431,7 +421,10 @@ where
             if review.frame_torn() {
                 penalties.topology = penalties.topology.max(TOPOLOGY_PENALTY_FLOOR);
                 reasons.push(String::from("generation artifact tears the panel frame"));
-            } else if review.frame_breakout() && penalties.topology >= TOPOLOGY_PENALTY_FLOOR {
+            } else if excusable
+                && review.frame_breakout()
+                && penalties.topology >= TOPOLOGY_PENALTY_FLOOR
+            {
                 penalties.topology = BREAKOUT_TOPOLOGY_PENALTY;
                 reasons.push(String::from("deliberate panel breakout keeps the frame"));
             }
@@ -503,7 +496,7 @@ impl<J> MangaRenderer<J> {
     }
 }
 
-const TOPOLOGY_PENALTY: u32 = 40;
+pub(super) const TOPOLOGY_PENALTY: u32 = 40;
 const TOPOLOGY_PENALTY_FLOOR: u32 = 24;
 const TOPOLOGY_DEVIATION_STEP: u32 = 8;
 const BREAKOUT_TOPOLOGY_PENALTY: u32 = 8;
@@ -920,14 +913,14 @@ pub(super) fn salvaged_best(directory: &Path) -> Result<Option<Vec<u8>>> {
     Ok(Some(image))
 }
 
-fn has_active_layout(scene: &Value) -> bool {
+pub(super) fn has_active_layout(scene: &Value) -> bool {
     scene
         .pointer("/manga_panel/panel_layout/active_layout/template_id")
         .and_then(Value::as_str)
         .is_some_and(|template| !template.is_empty())
 }
 
-fn registry_topology_matches(
+pub(super) fn registry_topology_matches(
     border: &BorderDetector,
     scene: &Value,
     image: &image::GrayImage,
@@ -971,7 +964,7 @@ fn registry_topology_matches(
 /// above `TOPOLOGY_PENALTY_FLOOR`, saturating at the flat `TOPOLOGY_PENALTY`.
 /// The returned finding names the concrete mismatch instead of a generic
 /// verdict, so the user can read what went wrong from the attempt row.
-fn topology_penalty(
+pub(super) fn topology_penalty(
     border: &BorderDetector,
     scene: &Value,
     image: &image::GrayImage,
@@ -2447,7 +2440,7 @@ fn registry_bounds(panel: &Value) -> Option<RegistryBounds> {
     })
 }
 
-fn requires_gutter(scene: &Value, panels: usize) -> bool {
+pub(super) fn requires_gutter(scene: &Value, panels: usize) -> bool {
     if panels <= 1 {
         return false;
     }
