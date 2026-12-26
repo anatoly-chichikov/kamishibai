@@ -28,11 +28,6 @@ pub(super) fn render_intake_prompt(
     render(
         INTAKE_PROMPT,
         &[
-            (
-                "{learner_explanations}",
-                learner_explanations(examples.writing()?)?,
-            ),
-            ("{supported_languages}", language_choices(catalog)?),
             ("{support_language}", language_label(catalog, support.code)?),
             (
                 "{target_instruction}",
@@ -42,13 +37,9 @@ pub(super) fn render_intake_prompt(
                 "{understanding_length}",
                 String::from(examples.understanding_length()),
             ),
-            ("{sense_conventions}", examples.sense_conventions()?),
-            ("{intake_examples}", examples.intake()?),
+            ("{learner_examples}", examples.writing()?),
+            ("{sense_tags}", examples.sense_tags()?),
             ("{raw_input}", String::from(raw.text())),
-            (
-                "{batch_context}",
-                String::from(raw.context().unwrap_or(raw.text())),
-            ),
         ],
     )
 }
@@ -346,8 +337,13 @@ fn target_instruction(
     match target {
         LearningTarget::Detect => {
             let history = recent_learning_languages(raw, known, catalog);
-            let mut instruction = String::from(
-                "No target language is selected. Choose exactly one dominant target language from the full batch:\n- Take it from vocabulary outside the support language. One non-trivial foreign-language item is enough to fix it, even when support-language entries are the majority.\n- Never use a support-language-only chunk to ignore foreign vocabulary elsewhere in the full batch.\n- Never choose the support language as the target.\n- When foreign vocabulary fixes the target, translate the support-language entries into it and set used_recent_language to false.",
+            let tie = if history.is_empty() {
+                "take the language that comes first in the list below"
+            } else {
+                "take the one of them selected most recently, or the first in the list below if none was selected before"
+            };
+            let mut instruction = format!(
+                "No target language is selected. Choose exactly one dominant target language for the full batch, never the support language:\n- One non-trivial foreign-language item anywhere in the full batch fixes it, even when all other entries are in the support language.\n- If every foreign entry is an ordinary word in several languages, do not guess which one is meant: {tie} and name the others in \"alternates\".\n- When foreign vocabulary fixes the target, translate the support-language entries into it and set used_recent_language to false.",
             );
             if let Some(latest) = history.first() {
                 let earlier = history
@@ -357,19 +353,24 @@ fn target_instruction(
                     .collect::<Result<Vec<_>>>()?;
                 let latest = format!("{latest} ({})", catalog.item(latest)?.prompt);
                 instruction.push_str(&format!(
-                    "\nMost recently selected learning language: {}\nEarlier selected learning languages, newest first: {}\nThis history describes the user's recent study choices; it is not an explicit target for this batch:\n- Foreign-language vocabulary in the full batch always takes priority over this history, even when that vocabulary is in a different language from the most recent choice.\n- Only if all meaningful vocabulary in the full batch is in the support language, translate into the most recently selected learning language as a proposal: return its code as target_lang, used_recent_language: true, needs_learning_language: false, and alternates: [], and generate the full understanding and translations now so the user can confirm the proposal without another request.\n- Never choose an older history entry.",
+                    "\nMost recently selected learning language: {}\nEarlier selected learning languages, newest first: {}\nThis history describes the user's recent study choices; it is not an explicit target for this batch:\n- Foreign-language vocabulary in the full batch always takes priority over this history, even when that vocabulary is in a different language from the most recent choice.\n- Only if all meaningful vocabulary in the full batch is in the support language, translate into the most recently selected learning language as a proposal: return its code as target_lang, used_recent_language: true, needs_learning_language: false, and alternates: [], and generate the full understanding and translations now so the user can confirm the proposal without another request.\n- Never propose an older history entry for such a batch.",
                     latest,
                     if earlier.is_empty() { String::from("none") } else { earlier.join(", ") }
                 ));
             } else {
                 instruction.push_str("\nThere is no previously selected learning language. If no target language can be inferred, for example because the whole batch is in the support language, do not guess: return {\"target_lang\":\"\",\"needs_learning_language\":true,\"used_recent_language\":false,\"alternates\":[],\"items\":[]} so the app can ask which language to translate into.");
             }
+            instruction.push_str(&format!(
+                "\nSupported target languages, return target_lang as one of these codes: {}\nAlso return \"alternates\": codes of up to three other languages from the list in which most entries of the full batch are ordinary words too, most plausible first. It is usually empty.\nFull batch, only for choosing the language:\n{}",
+                language_choices(catalog)?,
+                raw.context().unwrap_or(raw.text())
+            ));
             Ok(instruction)
         }
         LearningTarget::Explicit(code) => {
             let profile = catalog.item(code.as_ref())?;
             Ok(format!(
-                "The required target language is {code} ({}). Use exactly this target for the whole batch. Do not detect or choose another target language. Set used_recent_language to false because this target is already explicitly selected.",
+                "The required target language is {code} ({}). Do not detect or choose another target language.",
                 profile.prompt
             ))
         }
@@ -481,6 +482,24 @@ mod tests {
                 && prompt.contains("used_recent_language")
                 && prompt.contains("лук\ncat"),
             "the intake prompt lost ordered history, whole-batch evidence or the history fallback boundary"
+        );
+    }
+
+    #[test]
+    fn batches_readable_in_several_languages_cannot_get_a_random_target() {
+        let batch = RawInputBatch::new("term");
+        let rendered = [
+            batch.clone(),
+            batch.with_learning_history(vec![String::from("EL")]),
+        ]
+        .map(|raw| {
+            render_intake_prompt(&raw, "RU", &LearningTarget::Detect, &catalog())
+                .expect("the language block must render")
+        });
+        assert!(
+            rendered[0].contains("take the language that comes first in the list below")
+                && rendered[1].contains("take the one of them selected most recently"),
+            "the intake prompt left an ambiguous batch to chance"
         );
     }
 
@@ -979,17 +998,15 @@ mod tests {
             render_card_prompt(&draft, "use a shorter example", &pair, &catalog())
                 .expect("correction prompt must render"),
         ];
-        let senses = [
-            render_intake_prompt(
-                &RawInputBatch::new("anchor"),
-                "fr",
-                &LearningTarget::Detect,
-                &catalog(),
-            )
-            .expect("intake prompt must render"),
-            render_bulk_prompt(&candidate, "another common use", &pair, &catalog())
-                .expect("sense prompt must render"),
-        ];
+        let intake = render_intake_prompt(
+            &RawInputBatch::new("anchor"),
+            "fr",
+            &LearningTarget::Detect,
+            &catalog(),
+        )
+        .expect("intake prompt must render");
+        let correction = render_bulk_prompt(&candidate, "another common use", &pair, &catalog())
+            .expect("sense prompt must render");
         assert!(
             cards.iter().all(|prompt| {
                 prompt.contains("Do not add properties or causes absent from the definitions")
@@ -997,13 +1014,14 @@ mod tests {
                         "each example translation preserves exactly what its example says",
                     )
                     && prompt.contains("cannot replace the explanation")
-            }) && senses.iter().all(|prompt| {
-                prompt.contains("Use the shortest distinguishing definition")
-                    && prompt.contains(
-                        "Check each qualifier against ordinary valid examples of the same use",
-                    )
-                    && prompt.contains("Remove imagined details about how the action is performed")
-            }),
+            }) && intake.contains("then say what makes it recognisable")
+                && intake.contains("Every detail must be true of all ordinary uses")
+                && intake.contains("Present an example as an example")
+                && correction.contains("Use the shortest distinguishing definition")
+                && correction.contains(
+                    "Check each qualifier against ordinary valid examples of the same use",
+                )
+                && correction.contains("Remove imagined details about how the action is performed"),
             "an authoring prompt still turned an imagined example or collocation into an unsupported definition"
         );
     }
@@ -1012,24 +1030,23 @@ mod tests {
     fn sense_prompts_do_not_turn_typical_examples_into_lexical_restrictions() {
         let pair = LanguagePair::new("en", "fr");
         let candidate = WordCandidate::new("anchor", "a heavy mooring device", true);
-        let prompts = [
-            render_intake_prompt(
-                &RawInputBatch::new("anchor"),
-                "fr",
-                &LearningTarget::Detect,
-                &catalog(),
-            )
-            .expect("intake prompt must render"),
-            render_bulk_prompt(&candidate, "another common use", &pair, &catalog())
-                .expect("sense prompt must render"),
-        ];
+        let intake = render_intake_prompt(
+            &RawInputBatch::new("anchor"),
+            "fr",
+            &LearningTarget::Detect,
+            &catalog(),
+        )
+        .expect("intake prompt must render");
+        let correction = render_bulk_prompt(&candidate, "another common use", &pair, &catalog())
+            .expect("sense prompt must render");
         assert!(
-            prompts.iter().all(|prompt| {
-                prompt.contains("A typical example does not define a restriction")
-                    && prompt
-                        .contains("Prefer a broader accurate gloss to a narrower unsupported one")
-                    && prompt.contains("Do not add a tag merely to fill a category")
-            }),
+            intake.contains("Present an example as an example")
+                && intake.contains("Every detail must be true of all ordinary uses")
+                && intake.contains("null for an ordinary use")
+                && correction.contains("A typical example does not define a restriction")
+                && correction
+                    .contains("Prefer a broader accurate gloss to a narrower unsupported one")
+                && correction.contains("Do not add a tag merely to fill a category"),
             "a sense prompt still encouraged incidental restrictions or invented usage labels"
         );
     }

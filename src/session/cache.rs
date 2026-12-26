@@ -17,7 +17,7 @@ use super::{
     WordCandidate,
 };
 
-const UNDERSTANDING_VERSION: &str = "v11";
+const UNDERSTANDING_VERSION: &str = "v12";
 
 /// How many vocabulary lines one intake request carries.
 ///
@@ -1631,11 +1631,12 @@ mod tests {
             "/tmp/kamishibai-understanding-version-test",
         );
         let current = cache.entry_filename("lantern", "RU", "detect:EN");
-        let previous = format!("{}.json", digest(&["v10", "RU", "detect:EN", "lantern"]));
+        let previous = ["v10", "v11"]
+            .map(|version| format!("{}.json", digest(&[version, "RU", "detect:EN", "lantern"])));
         assert_eq!(
-            (UNDERSTANDING_VERSION, current != previous),
-            ("v11", true),
-            "recent proposals reused an intake policy without history or confirmation"
+            (UNDERSTANDING_VERSION, !previous.contains(&current)),
+            ("v12", true),
+            "recent proposals reused the understanding of an earlier intake policy"
         );
     }
 
