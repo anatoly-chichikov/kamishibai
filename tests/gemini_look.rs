@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use kamishibai::gemini::{GeminiClient, Transport, TransportResponse};
-use kamishibai::generation::{SceneMode, SceneSource};
-use kamishibai::models::{Look, MangaInk, Resend, SoftWorld};
+use kamishibai::generation::{SceneMode, SceneSource, VisualResult};
+use kamishibai::models::{
+    Look, MangaInk, Resend, SceneAuthor, SceneDesk, SceneDraft, SceneQuestion, SoftWorld,
+};
 use serde_json::{Value, json};
 
 struct PaperWorld;
@@ -24,6 +26,47 @@ impl SoftWorld for PaperWorld {
     fn admit(&self, _scene: &Value, _prompt: &str) -> Result<()> {
         Ok(())
     }
+}
+
+struct Playwright;
+
+impl SceneAuthor for Playwright {
+    fn name(&self) -> &str {
+        "playwright-v1"
+    }
+
+    fn write(
+        &self,
+        language: &str,
+        term: &str,
+        sentence: &str,
+        _attempt: u8,
+        desk: &mut dyn SceneDesk,
+    ) -> VisualResult<SceneDraft> {
+        desk.ask(SceneQuestion::new(
+            format!("One act in {language} about {term}: {sentence}"),
+            act(),
+        ))?;
+        Ok(SceneDraft::new(json!({
+            "semantic_spine": {"literal_event": "The curtain rises over an empty windowsill."},
+            "panels": [{
+                "semantic_job": "the empty windowsill",
+                "scene": {
+                    "description": "Low sun falls across an empty windowsill.",
+                    "subjects": []
+                }
+            }]
+        })))
+    }
+}
+
+/// Describe the reply of the playwright.
+fn act() -> Value {
+    json!({
+        "type": "object",
+        "properties": {"act": {"type": "string"}},
+        "required": ["act"]
+    })
 }
 
 struct SceneTransport {
@@ -108,6 +151,31 @@ fn plugged_look_cannot_change_unrequested_stock_scene_bytes() {
         requests(Some(look()), SceneMode::Stock),
         requests(None, SceneMode::Stock),
         "plugging a world changed stock scene requests"
+    );
+}
+
+#[test]
+fn the_builtin_client_cannot_drop_the_plugged_authors_reply_schema() {
+    let asked = requests(
+        Some(look().with_author(Arc::new(Playwright))),
+        SceneMode::Stock,
+    )
+    .iter()
+    .map(|body| {
+        let request = serde_json::from_str::<Value>(body).unwrap();
+        (
+            request["contents"][0]["parts"][0]["text"].clone(),
+            request["generationConfig"]["responseFormat"]["text"]["schema"].clone(),
+        )
+    })
+    .collect::<Vec<_>>();
+    assert_eq!(
+        asked,
+        vec![(
+            json!("One act in English about cat: The cat sleeps on the windowsill"),
+            act(),
+        )],
+        "the built-in client asked past the plugged author or left out its reply schema"
     );
 }
 

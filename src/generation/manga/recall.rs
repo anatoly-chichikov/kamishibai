@@ -161,13 +161,12 @@ impl SceneFidelityContract {
                 spine
                     .pointer("/metaphor/literal_anchor")
                     .and_then(Value::as_str)
-            })
-            .ok_or_else(|| anyhow::anyhow!("scene fidelity requires literal_anchor"))?;
+            });
         let semantic_spine = SceneFidelitySemantic {
             literal_event: required_string(spine, "/literal_event", "literal_event")?,
-            literal_anchor: String::from(literal_anchor),
-            semantic_focus: required_string(spine, "/semantic_focus", "semantic_focus")?,
-            visual_relation: required_string(spine, "/visual_relation", "visual_relation")?,
+            literal_anchor: literal_anchor.map(String::from),
+            semantic_focus: optional_string(spine, "/semantic_focus", "semantic_focus")?,
+            visual_relation: optional_string(spine, "/visual_relation", "visual_relation")?,
         };
         let panels = root
             .get("panels")
@@ -189,9 +188,12 @@ impl SceneFidelityContract {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 struct SceneFidelitySemantic {
     literal_event: String,
-    literal_anchor: String,
-    semantic_focus: String,
-    visual_relation: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    literal_anchor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    semantic_focus: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    visual_relation: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -243,8 +245,10 @@ impl SceneFidelityPanel {
 struct SceneFidelitySubject {
     id: String,
     figure: String,
-    pose: String,
-    expression: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pose: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expression: Option<String>,
 }
 
 impl SceneFidelitySubject {
@@ -252,8 +256,8 @@ impl SceneFidelitySubject {
         Ok(Self {
             id: required_string(subject, "/id", "subject id")?,
             figure: required_string(subject, "/figure", "subject figure")?,
-            pose: required_string(subject, "/pose", "subject pose")?,
-            expression: required_string(subject, "/expression", "subject expression")?,
+            pose: optional_string(subject, "/pose", "subject pose")?,
+            expression: optional_string(subject, "/expression", "subject expression")?,
         })
     }
 }
@@ -265,6 +269,14 @@ fn required_string(value: &Value, pointer: &str, field: &str) -> Result<String> 
         .filter(|item| !item.trim().is_empty())
         .map(String::from)
         .ok_or_else(|| anyhow::anyhow!("scene fidelity requires non-empty {field}"))
+}
+
+/// Read one word the author of the scene may have left unsaid.
+fn optional_string(value: &Value, pointer: &str, field: &str) -> Result<Option<String>> {
+    value
+        .pointer(pointer)
+        .map(|_| required_string(value, pointer, field))
+        .transpose()
 }
 
 /// Visual-only scene-fidelity contract without flashcard answer fields.
@@ -1426,6 +1438,32 @@ mod tests {
             ),
             (Some("Klingon"), true),
             "the public recall path rejected a previously accepted language string"
+        );
+    }
+
+    #[test]
+    fn a_paid_question_cannot_ask_about_what_the_scene_left_unsaid() {
+        let known = serde_json::json!({
+            "semantic_spine": {"literal_event": "A night crew brings the ferry in."},
+            "panels": [{
+                "id": "p1",
+                "semantic_job": "show who is on the deck",
+                "visible_anchor": "the lantern on the deck",
+                "scene": {
+                    "description": "A lantern swings over the wet deck.",
+                    "subjects": [{"id": "skipper", "figure": "a stout old man in oilskins"}]
+                }
+            }]
+        });
+        let mut root = known.clone();
+        root["panels"][0]["shot_contract"] =
+            serde_json::json!({"visible_anchor": "the lantern on the deck"});
+        let contract = SceneFidelityContract::from_scene(&serde_json::json!({"manga_panel": root}))
+            .expect("a scene that says only what it must can be judged");
+        assert_eq!(
+            serde_json::to_value(contract).expect("the paid question must be written"),
+            known,
+            "the paid check was told about a pose, a focus, or a relation nobody had described"
         );
     }
 

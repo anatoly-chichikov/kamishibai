@@ -16,7 +16,7 @@ pub use client::{CredentialProbeError, GeminiClient, HttpTransport, Transport, T
 pub use profile::{EmbeddedPrompts, GeminiProfile, GenerationStage, PromptPolicy, StageModels};
 pub(crate) use protocol::UnusableReply;
 pub use protocol::{GeminiApiError, RejectedReply};
-pub(crate) use scene::validate_cached as validate_cached_scene;
+pub(crate) use scene::{decode_composer, validate_cached as validate_cached_scene};
 pub(crate) use understanding::GeminiUnderstanding;
 pub(crate) use workflow::paced;
 pub use workflow::workflow;

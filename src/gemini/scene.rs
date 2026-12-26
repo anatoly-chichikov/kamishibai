@@ -5,10 +5,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value, json};
 
-use crate::generation::layout::{LayoutSelection, materialize};
-use crate::generation::manga_template;
+use crate::generation::layout::{LayoutRegistry, LayoutSelection, materialize};
+use crate::generation::lettering::lettered;
+use crate::generation::page_plan::page_plan;
+use crate::generation::{last_scene_attempt, manga_template};
+use crate::models::SceneDraft;
 
-use super::protocol::{enforce, unfence, validate};
+use super::protocol::{enforce, validate};
 
 const DYNAMIC_SPEC: &str = "2.0.0";
 const PANEL_MIN: i64 = 16;
@@ -29,23 +32,81 @@ struct Eyeline<'a> {
     direction: &'a str,
 }
 
-/// Merge one registry-composer response and replace its topology with canonical geometry.
+/// Lay one draft out on the page the registry chooses for it and check the finished scene.
+pub(super) fn arrange(
+    draft: SceneDraft,
+    (term, sentence, target): (&str, &str, &str),
+    attempt: u8,
+) -> Result<Value> {
+    let (scene, plan) = draft.into_parts();
+    let plan = plan.map_or_else(|| page_plan(&scene), Ok)?;
+    let lenient = last_scene_attempt(attempt);
+    let registry = LayoutRegistry::embedded()?;
+    let features = registry.features(plan, lenient)?;
+    let selection = registry.choice(&features, term, attempt)?;
+    compose(roomy(scene)?, sentence, target, &selection, lenient)
+}
+
+/// Make room for the words of the layout where the author of a scene said nothing about it.
+fn roomy(mut scene: Value) -> Result<Value> {
+    let root = scene
+        .as_object_mut()
+        .context("a scene must be one JSON object")?;
+    root.entry("page_design").or_insert_with(|| json!({}));
+    let panels = root
+        .get_mut("panels")
+        .and_then(Value::as_array_mut)
+        .context("a scene must contain a panels array")?;
+    for (index, panel) in panels.iter_mut().enumerate() {
+        let panel = panel
+            .as_object_mut()
+            .context("the panels of a scene must be objects")?;
+        panel
+            .entry("shot_id")
+            .or_insert_with(|| json!(format!("s{}", index + 1)));
+        let continuity = panel
+            .entry("continuity")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .context("the continuity of a panel must be an object")?;
+        for (word, unsaid) in [
+            ("shared_environment_id", json!("")),
+            ("subject_phase", json!("")),
+            ("eyeline_enabled", json!(false)),
+            ("eyeline_looker_id", json!("")),
+            ("eyeline_target_anchor", json!("")),
+            ("eyeline_direction", json!("none")),
+            ("match_on_action_enabled", json!(false)),
+            ("match_on_action_subject_id", json!("")),
+            ("match_on_action_action", json!("")),
+        ] {
+            continuity.entry(word).or_insert(unsaid);
+        }
+        panel
+            .get_mut("scene")
+            .and_then(Value::as_object_mut)
+            .context("every panel of a scene must contain a scene object")?
+            .entry("camera")
+            .or_insert_with(|| json!({}));
+    }
+    Ok(scene)
+}
+
+/// Merge one scene into the page template and replace its topology with canonical geometry.
 ///
 /// A lenient pass — the final scene attempt — downgrades the image-facing
 /// text gate so a card ships the best available scene instead of failing;
 /// rendered writing is still judged and scored against the image itself.
-pub(super) fn compose(
-    raw: &str,
+fn compose(
+    scene: Value,
     sentence: &str,
     target: &str,
     selection: &LayoutSelection,
     lenient: bool,
 ) -> Result<Value> {
-    let decoded = decode_composer(unfence(raw.trim()))?;
-    let mut fields = decoded
-        .as_object()
-        .cloned()
-        .ok_or_else(|| anyhow!("registry scene composer must return one scene object"))?;
+    let Value::Object(mut fields) = scene else {
+        bail!("a scene must be one JSON object");
+    };
     normalize_panel_roles(&mut fields)?;
     normalize_continuity(&mut fields)?;
     let mut scene = serde_json::from_str::<Value>(manga_template())?;
@@ -84,7 +145,8 @@ pub(super) fn compose(
     Ok(scene)
 }
 
-fn decode_composer(raw: &str) -> Result<Value> {
+/// Decode the built-in composer's answer, closing the brackets it is known to lose.
+pub(crate) fn decode_composer(raw: &str) -> Result<Value> {
     match serde_json::from_str::<Value>(raw) {
         Ok(value) => Ok(value),
         Err(error) if error.is_eof() => {
@@ -294,16 +356,15 @@ fn normalize_camera_subjects(scene: &mut Value) -> Result<()> {
             .and_then(Value::as_str)
             .map(String::from)
             .ok_or_else(|| anyhow!("registered panel must contain a visible shot anchor"))?;
-        let attention = panel
-            .get("attentional_frame")
-            .and_then(Value::as_str)
-            .map(String::from)
-            .ok_or_else(|| anyhow!("registered panel must contain an attentional frame"))?;
+        let populated = matches!(
+            panel.get("attentional_frame").and_then(Value::as_str),
+            Some("mono" | "micro")
+        );
         let subjects = panel
             .pointer_mut("/scene/subjects")
             .and_then(Value::as_array_mut)
             .ok_or_else(|| anyhow!("registered panel must contain subjects"))?;
-        if subjects.is_empty() && !matches!(attention.as_str(), "macro" | "amorphic") {
+        if subjects.is_empty() && populated {
             add_camera_subject(
                 subjects,
                 "scene_anchor",
@@ -707,7 +768,7 @@ fn match_on_action_supported(panels: &[Value], index: usize) -> Result<bool> {
         "/continuity/shared_environment_id",
         "previous panel continuity.shared_environment_id",
     )?;
-    let transition = required_string(
+    let transition = optional_pointer_string(
         panel,
         "/transition_from_previous",
         "panel transition_from_previous",
@@ -735,11 +796,11 @@ fn normalize_subject_expressions(scene: &mut Value) -> Result<()> {
             let root = subject
                 .as_object_mut()
                 .ok_or_else(|| anyhow!("registered panel subjects must be objects"))?;
-            let expression = root
+            let blank = root
                 .get("expression")
                 .and_then(Value::as_str)
-                .ok_or_else(|| anyhow!("registered panel subject must contain expression"))?;
-            if expression.trim().is_empty() {
+                .is_some_and(|expression| expression.trim().is_empty());
+            if blank {
                 root.insert(
                     String::from("expression"),
                     Value::String(String::from("scene-consistent visible state")),
@@ -1067,54 +1128,11 @@ fn requests_writing_like_marks(value: &str) -> bool {
         })
         .collect::<String>();
     let sequence = normalized.split_whitespace().collect::<Vec<_>>();
-    let direct = [
-        "formula",
-        "formulas",
-        "equation",
-        "equations",
-        "notation",
-        "notations",
-        "diagram",
-        "diagrams",
-        "chart",
-        "charts",
-        "graph",
-        "graphs",
-        "worksheet",
-        "worksheets",
-        "handwriting",
-        "handwritten",
-        "writing",
-        "writes",
-        "write",
-        "written",
-        "scribble",
-        "scribbles",
-        "scribbling",
-        "lettering",
-        "caption",
-        "captions",
-        "label",
-        "labels",
-        "legend",
-        "legends",
-        "numeral",
-        "numerals",
-        "glyph",
-        "glyphs",
-    ];
-    if contains_unnegated(&sequence, &direct) {
-        return true;
-    }
-    let plan_surfaces = [
-        "blueprint",
-        "blueprints",
-        "floorplan",
-        "floorplans",
-        "schematic",
-        "schematics",
-    ];
-    if contains_unnegated(&sequence, &plan_surfaces) {
+    if sequence
+        .iter()
+        .enumerate()
+        .any(|(index, word)| lettered(word) && !negated(&sequence, index))
+    {
         return true;
     }
     let plans = contains_unnegated(&sequence, &["plan", "plans"]);
@@ -1832,26 +1850,27 @@ fn panel_ids(panels: &[Value]) -> Result<BTreeSet<&str>> {
 fn validate_semantic(root: &Map<String, Value>) -> Result<()> {
     let spine = root
         .get("semantic_spine")
-        .and_then(Value::as_object)
+        .filter(|spine| spine.is_object())
         .ok_or_else(|| anyhow!("dynamic scene must contain a semantic_spine object"))?;
-    for field in [
-        "literal_event",
-        "semantic_focus",
-        "emotional_relation",
-        "memory_hook",
+    required_nonempty_string(spine, "/literal_event", "semantic_spine.literal_event")?;
+    for (pointer, label) in [
+        ("/semantic_focus", "semantic_spine.semantic_focus"),
+        ("/emotional_relation", "semantic_spine.emotional_relation"),
+        ("/memory_hook", "semantic_spine.memory_hook"),
     ] {
-        required_nonempty_field(spine, field, &format!("semantic_spine.{field}"))?;
+        optional_nonempty_string(spine, pointer, label)?;
     }
-    let intensity = spine
-        .get("intensity")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| anyhow!("semantic_spine.intensity must be an integer"))?;
-    if !(1..=5).contains(&intensity) {
-        bail!("semantic_spine.intensity must be between 1 and 5");
+    if let Some(intensity) = spine.get("intensity") {
+        let intensity = intensity
+            .as_i64()
+            .ok_or_else(|| anyhow!("semantic_spine.intensity must be an integer"))?;
+        if !(1..=5).contains(&intensity) {
+            bail!("semantic_spine.intensity must be between 1 and 5");
+        }
     }
-    required_enum_field(
+    optional_enum(
         spine,
-        "visual_relation",
+        "/visual_relation",
         "semantic_spine.visual_relation",
         &[
             "containment",
@@ -1868,22 +1887,27 @@ fn validate_semantic(root: &Map<String, Value>) -> Result<()> {
             "other",
         ],
     )?;
-    let metaphor = spine
+    if spine
         .get("metaphor")
-        .and_then(Value::as_object)
-        .ok_or_else(|| anyhow!("semantic_spine.metaphor must be an object"))?;
-    required_enum_field(
-        metaphor,
-        "mode",
+        .is_some_and(|metaphor| !metaphor.is_object())
+    {
+        bail!("semantic_spine.metaphor must be an object");
+    }
+    optional_enum(
+        spine,
+        "/metaphor/mode",
         "semantic_spine.metaphor.mode",
         &["none", "juxtaposition", "fusion"],
     )?;
-    required_field(metaphor, "mapping", "semantic_spine.metaphor.mapping")?;
-    required_field(
-        metaphor,
-        "literal_anchor",
-        "semantic_spine.metaphor.literal_anchor",
-    )?;
+    for (pointer, label) in [
+        ("/metaphor/mapping", "semantic_spine.metaphor.mapping"),
+        (
+            "/metaphor/literal_anchor",
+            "semantic_spine.metaphor.literal_anchor",
+        ),
+    ] {
+        optional_pointer_string(spine, pointer, label)?;
+    }
     Ok(())
 }
 
@@ -1905,7 +1929,7 @@ fn validate_panel(panel: &Value) -> Result<()> {
 }
 
 fn validate_panel_schema(panel: &Value, id: &str) -> Result<()> {
-    required_enum(
+    optional_enum(
         panel,
         "/narrative_role",
         &format!("panel '{id}' narrative_role"),
@@ -1916,13 +1940,13 @@ fn validate_panel_schema(panel: &Value, id: &str) -> Result<()> {
         "/semantic_job",
         &format!("panel '{id}' semantic_job"),
     )?;
-    let attention = required_enum(
+    let attention = optional_enum(
         panel,
         "/attentional_frame",
         &format!("panel '{id}' attentional_frame"),
         &["macro", "mono", "micro", "amorphic"],
     )?;
-    required_enum(
+    optional_enum(
         panel,
         "/narrative_weight",
         &format!("panel '{id}' narrative_weight"),
@@ -1937,7 +1961,7 @@ fn validate_panel_schema(panel: &Value, id: &str) -> Result<()> {
         "aspect_to_aspect",
     ]
     .as_slice();
-    required_enum(
+    optional_enum(
         panel,
         "/transition_from_previous",
         &format!("panel '{id}' transition_from_previous"),
@@ -1983,7 +2007,7 @@ fn validate_continuity(panel: &Value, id: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_scene(panel: &Value, id: &str, attention: &str) -> Result<()> {
+fn validate_scene(panel: &Value, id: &str, attention: Option<&str>) -> Result<()> {
     required_nonempty_string(
         panel,
         "/scene/description",
@@ -1994,7 +2018,7 @@ fn validate_scene(panel: &Value, id: &str, attention: &str) -> Result<()> {
         "/scene/subjects",
         &format!("panel '{id}' scene.subjects"),
     )?;
-    if subjects.is_empty() && !matches!(attention, "macro" | "amorphic") {
+    if subjects.is_empty() && matches!(attention, Some("mono" | "micro")) {
         bail!("panel '{id}' can omit subjects only for a macro or amorphic frame");
     }
     let mut ids = BTreeSet::new();
@@ -2007,27 +2031,34 @@ fn validate_scene(panel: &Value, id: &str, attention: &str) -> Result<()> {
         if !ids.insert(subject_id) {
             bail!("panel '{id}' subject id '{subject_id}' is duplicated");
         }
-        for field in ["figure", "pose", "expression", "blocking"] {
-            required_nonempty_field(object, field, &format!("panel '{id}' subject {field}"))?;
+        required_nonempty_field(object, "figure", &format!("panel '{id}' subject figure"))?;
+        for field in ["pose", "expression", "blocking"] {
+            if object.contains_key(field) {
+                required_nonempty_field(object, field, &format!("panel '{id}' subject {field}"))?;
+            }
         }
     }
-    let environment = required_object(
+    if panel.pointer("/scene/environment").is_some() {
+        let environment = required_object(
+            panel,
+            "/scene/environment",
+            &format!("panel '{id}' scene.environment"),
+        )?;
+        for field in ["foreground", "midground", "background"] {
+            if environment.contains_key(field) {
+                required_string_array_field(
+                    environment,
+                    field,
+                    &format!("panel '{id}' environment.{field}"),
+                )?;
+            }
+        }
+    }
+    optional_nonempty_string(
         panel,
-        "/scene/environment",
-        &format!("panel '{id}' scene.environment"),
-    )?;
-    required_nonempty_field(
-        environment,
-        "setting",
+        "/scene/environment/setting",
         &format!("panel '{id}' environment.setting"),
     )?;
-    for field in ["foreground", "midground", "background"] {
-        required_string_array_field(
-            environment,
-            field,
-            &format!("panel '{id}' environment.{field}"),
-        )?;
-    }
     required_enum(
         panel,
         "/scene/camera/shot_scale",
@@ -2048,7 +2079,7 @@ fn validate_scene(panel: &Value, id: &str, attention: &str) -> Result<()> {
         &format!("panel '{id}' camera.angle"),
         &["eye_level", "high", "low", "overhead", "dutch"],
     )?;
-    required_nonempty_string(
+    optional_nonempty_string(
         panel,
         "/scene/camera/focus",
         &format!("panel '{id}' camera.focus"),
@@ -2059,23 +2090,23 @@ fn validate_scene(panel: &Value, id: &str, attention: &str) -> Result<()> {
         &format!("panel '{id}' camera.depth_plan"),
         &["deep", "layered", "shallow", "flat"],
     )?;
-    required_nonempty_string(
+    optional_nonempty_string(
         panel,
         "/scene/camera/eye_flow_exit",
         &format!("panel '{id}' camera.eye_flow_exit"),
     )?;
-    required_enum(
+    optional_enum(
         panel,
         "/scene/motion_treatment",
         &format!("panel '{id}' scene.motion_treatment"),
         &["none", "pose_only", "speed_lines", "blur"],
     )?;
-    required_nonempty_string(
+    optional_nonempty_string(
         panel,
         "/scene/lighting",
         &format!("panel '{id}' scene.lighting"),
     )?;
-    required_nonempty_string(panel, "/scene/mood", &format!("panel '{id}' scene.mood"))?;
+    optional_nonempty_string(panel, "/scene/mood", &format!("panel '{id}' scene.mood"))?;
     if required_string(
         panel,
         "/scene/text_in_frame",
@@ -2118,7 +2149,9 @@ fn validate_page(page: &Map<String, Value>, ids: &BTreeSet<&str>, registered: bo
         "contraction",
     ]
     .as_slice();
-    required_enum_field(page, "rhythm", "page_design.rhythm", rhythms)?;
+    if page.contains_key("rhythm") {
+        required_enum_field(page, "rhythm", "page_design.rhythm", rhythms)?;
+    }
     validate_archetype(page, registered)?;
     let dominant = page
         .get("dominant_panel")
@@ -2147,7 +2180,9 @@ fn validate_page(page: &Map<String, Value>, ids: &BTreeSet<&str>, registered: bo
     if path.len() != ids.len() || &read != ids {
         bail!("reading_path must contain every panel id exactly once");
     }
-    required_nonempty_field(page, "eye_flow_summary", "page_design.eye_flow_summary")?;
+    if page.contains_key("eye_flow_summary") {
+        required_nonempty_field(page, "eye_flow_summary", "page_design.eye_flow_summary")?;
+    }
     required_nonempty_field(
         page,
         "layout_rendering_directive",
@@ -2714,6 +2749,27 @@ fn required_integer(value: &Value, pointer: &str, id: &str) -> Result<i64> {
         .pointer(pointer)
         .and_then(Value::as_i64)
         .ok_or_else(|| anyhow!("panel '{id}' bounds must contain integers"))
+}
+
+/// Check one text the author of a scene may leave unsaid but not blank.
+fn optional_nonempty_string(value: &Value, pointer: &str, label: &str) -> Result<()> {
+    if value.pointer(pointer).is_some() {
+        required_nonempty_string(value, pointer, label)?;
+    }
+    Ok(())
+}
+
+/// Check one choice the author of a scene may leave unsaid but not make outside the vocabulary.
+fn optional_enum<'a>(
+    value: &'a Value,
+    pointer: &str,
+    label: &str,
+    allowed: &[&str],
+) -> Result<Option<&'a str>> {
+    value
+        .pointer(pointer)
+        .map(|_| required_enum(value, pointer, label, allowed))
+        .transpose()
 }
 
 fn optional_string<'a>(value: &'a Map<String, Value>, key: &str, label: &str) -> Result<&'a str> {

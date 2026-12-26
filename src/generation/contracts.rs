@@ -1,4 +1,5 @@
 use crate::models::GenerationStage;
+use crate::session::ARTIFACT_ATTEMPT_CEILING;
 use serde_json::Value;
 
 /// Scene world chosen only after a provider moderation refusal.
@@ -7,8 +8,17 @@ use serde_json::Value;
 pub enum SceneMode {
     /// Preserve the original request bytes.
     Stock,
-    /// Append the plugged gentle world to both scene prompts.
+    /// Append the plugged gentle world to every scene request.
     Soft,
+}
+
+/// Tell whether no scene attempt follows this one, counted from zero.
+///
+/// Such an attempt relaxes the quality-only checks, so that a card ships the best
+/// available scene instead of none.
+#[must_use]
+pub(crate) fn last_scene_attempt(attempt: u8) -> bool {
+    attempt.saturating_add(1) >= ARTIFACT_ATTEMPT_CEILING
 }
 
 /// Keep moderation and pre-send pauses typed until the visual transaction records its outcome.

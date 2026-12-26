@@ -1,12 +1,14 @@
-//! Sockets for the picture: the style that words a scene and the gentle world that retells a refused one.
+//! Sockets for the picture: the style that words a scene, the gentle world that retells a refused one,
+//! the author that writes the scene, and the rule that judges the drawn page.
 
 use std::fmt;
 use std::sync::Arc;
 
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use serde_json::Value;
 
-use crate::generation::SceneMode;
+use super::{MangaStoryboard, PanelGrid, SceneAuthor, SceneDesk, SceneDraft};
+use crate::generation::{SceneMode, VisualResult};
 
 /// Words a complete scene as the request for a drawing model.
 ///
@@ -30,11 +32,117 @@ pub trait SoftWorld: Send + Sync {
     /// Name this world and its revision.
     fn name(&self) -> &str;
 
-    /// Return the lines appended to both scene requests of a retelling.
+    /// Return the lines appended to every scene request of a retelling.
     fn brief(&self) -> &str;
 
     /// Refuse a retold scene that left this world, given the drawing request the plugged style wrote for it.
     fn admit(&self, scene: &Value, prompt: &str) -> Result<()>;
+}
+
+/// Judges the page of a drawn picture: its panels, its frame, its margins.
+///
+/// Implement this to plug a page requirement of the application in place of the built-in
+/// [`PanelGrid`](super::PanelGrid). The rule is asked about every black-and-white page. The paid
+/// checks of the meaning follow whatever it answers, and its fault counts in the score of the
+/// picture together with theirs. When no attempt is accepted, the card keeps its best page.
+///
+/// The rule does not silence what the paid checks see of the frame: a page whose frame they call
+/// torn is drawn again, and a page on which they see no frame at all is never kept when ink
+/// reaches every edge of the paper.
+/// Experimental embedding API; compatibility is not guaranteed.
+pub trait PageRule: Send + Sync {
+    /// Name this rule and its revision.
+    fn name(&self) -> &str;
+
+    /// Say what is wrong with a page drawn for this complete scene, or accept it.
+    fn fault(&self, scene: &Value, page: &DrawnPage<'_>) -> Option<PageFault>;
+}
+
+/// What a page rule found wrong with a page, and how much it matters.
+/// Experimental embedding API; compatibility is not guaranteed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PageFault {
+    weight: u32,
+    reason: String,
+    excusable: bool,
+}
+
+impl PageFault {
+    /// Weigh one fault from 0 to 40 points of the hundred a picture has, and say it in words.
+    ///
+    /// From 24 on the page is drawn again; a lighter fault only lowers its score. A heavier
+    /// one than 40 counts as 40.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn new(weight: u32, reason: impl Into<String>) -> Self {
+        Self {
+            weight,
+            reason: reason.into(),
+            excusable: false,
+        }
+    }
+
+    /// Let the page pass when the paid check sees a figure step out of its panel on purpose.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn excused_by_breakout(self) -> Self {
+        Self {
+            excusable: true,
+            ..self
+        }
+    }
+
+    /// Consume the fault into its weight, its reason, and whether a breakout excuses it.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn into_parts(self) -> (u32, String, bool) {
+        (self.weight, self.reason, self.excusable)
+    }
+}
+
+/// One drawn page as a page rule sees it.
+/// Experimental embedding API; compatibility is not guaranteed.
+#[derive(Clone, Copy)]
+pub struct DrawnPage<'a> {
+    width: u32,
+    height: u32,
+    luma: &'a [u8],
+}
+
+impl<'a> DrawnPage<'a> {
+    /// Bind a page of this many pixels a side to the brightness of each, row by row from the
+    /// top left, black at 0.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    pub fn new(width: u32, height: u32, luma: &'a [u8]) -> Result<Self> {
+        let pixels = u64::from(width) * u64::from(height);
+        ensure!(
+            pixels > 0 && u64::try_from(luma.len())? == pixels,
+            "a page of {width}x{height} pixels came with {} brightness values",
+            luma.len()
+        );
+        Ok(Self {
+            width,
+            height,
+            luma,
+        })
+    }
+
+    /// Consume the page into its width, its height, and the brightness of every pixel.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn into_parts(self) -> (u32, u32, &'a [u8]) {
+        (self.width, self.height, self.luma)
+    }
+}
+
+impl fmt::Debug for DrawnPage<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("DrawnPage")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Whether a paid picture request with an unknown outcome may be sent again without the person.
@@ -62,17 +170,36 @@ impl PictureStyle for MangaInk {
     }
 }
 
-/// Everything an application plugs in for pictures: a style, an optional gentle world, and its resend rule.
+/// The parts around the drawn page: who writes its scene and who judges the page.
+#[derive(Clone)]
+struct PageParts {
+    author: Arc<dyn SceneAuthor>,
+    rule: Option<Arc<dyn PageRule>>,
+}
+
+impl Default for PageParts {
+    fn default() -> Self {
+        Self {
+            author: Arc::new(MangaStoryboard),
+            rule: None,
+        }
+    }
+}
+
+/// Everything an application plugs in for pictures: a style, an optional gentle world, a resend rule,
+/// a scene author, and a page rule.
 /// Experimental embedding API; compatibility is not guaranteed.
 #[derive(Clone)]
 pub struct Look {
     style: Arc<dyn PictureStyle>,
     world: Option<Arc<dyn SoftWorld>>,
     resend: Resend,
+    page: PageParts,
 }
 
 impl Look {
-    /// Bind a picture style, an optional gentle world, and a resend rule.
+    /// Bind a picture style, an optional gentle world, and a resend rule to the built-in scene
+    /// author and page rule.
     /// Experimental embedding API; compatibility is not guaranteed.
     #[must_use]
     pub fn new(
@@ -84,7 +211,24 @@ impl Look {
             style,
             world,
             resend,
+            page: PageParts::default(),
         }
+    }
+
+    /// Plug another scene author in place of the built-in one.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn with_author(mut self, author: Arc<dyn SceneAuthor>) -> Self {
+        self.page.author = author;
+        self
+    }
+
+    /// Plug another page rule in place of the built-in one.
+    /// Experimental embedding API; compatibility is not guaranteed.
+    #[must_use]
+    pub fn with_page_rule(mut self, rule: Arc<dyn PageRule>) -> Self {
+        self.page.rule = Some(rule);
+        self
     }
 
     /// Write the drawing request for a complete scene in the plugged style.
@@ -107,15 +251,48 @@ impl Look {
         self.resend == Resend::Manual
     }
 
-    /// Name the plugged style and world for diagnostics and provenance.
+    /// Name the plugged parts for diagnostics and provenance.
     /// The core does not add this name to cache identities; callers include
     /// their plugged parts' revisions in the identity passed to `models::workflow`.
     /// Experimental embedding API; compatibility is not guaranteed.
     #[must_use]
     pub fn name(&self) -> String {
-        match &self.world {
-            Some(world) => format!("{}+{}", self.style.name(), world.name()),
-            None => String::from(self.style.name()),
+        [
+            Some(self.style.name()),
+            self.world.as_ref().map(|world| world.name()),
+            Some(self.page.author.name()),
+            self.page.rule.as_ref().map(|rule| rule.name()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("+")
+    }
+
+    /// Let the scene author write one scene through the desk.
+    pub(crate) fn draft(
+        &self,
+        language: &str,
+        term: &str,
+        sentence: &str,
+        attempt: u8,
+        desk: &mut dyn SceneDesk,
+    ) -> VisualResult<SceneDraft> {
+        self.page
+            .author
+            .write(language, term, sentence, attempt, desk)
+    }
+
+    /// Ask the plugged page rule, or the built-in one, what is wrong with a drawn page.
+    pub(crate) fn fault(
+        &self,
+        scene: &Value,
+        page: &DrawnPage<'_>,
+        builtin: &PanelGrid,
+    ) -> Option<PageFault> {
+        match &self.page.rule {
+            Some(rule) => rule.fault(scene, page),
+            None => builtin.fault(scene, page),
         }
     }
 

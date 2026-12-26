@@ -1,5 +1,7 @@
 use std::env;
 
+#[path = "desk.rs"]
+mod desk;
 #[path = "explanation.rs"]
 mod explanation;
 use std::fmt;
@@ -16,16 +18,14 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::application::{LearningLanguageRequired, LearningTarget};
-use crate::generation::layout::{LayoutRegistry, feature_prompt_data, render_feature_prompt};
 use crate::generation::manga::{
     FidelityCheck, FidelityReview, LiteralZoomCheck, LiteralZoomReview, RecallCard, RecallReview,
     TextCheck, TextReview,
 };
-use crate::generation::prompts::{layout_scene_prompt, layout_scene_schema};
 use crate::languages::{LanguageCatalog, LanguageCode, catalog};
 use crate::session::{
-    ARTIFACT_ATTEMPT_CEILING, AxisSet, CardDraft, CardMeta, CardRevision, CostRecord, LanguagePair,
-    LearningGuess, RawInputBatch, Register, Sense, SenseCorrection, SentenceAxis, SentenceKind,
+    AxisSet, CardDraft, CardMeta, CardRevision, CostRecord, LanguagePair, LearningGuess,
+    RawInputBatch, Register, Sense, SenseCorrection, SentenceAxis, SentenceKind,
     SentenceLabelSelection, SentenceLabels, SentenceLevel, Understood, WordCandidate,
 };
 
@@ -40,9 +40,10 @@ use super::protocol::{
     GeminiApiError, GenerationConfig, RejectedReply, Request, Response, ThinkingLevel,
     UnusableReply, api_error, diagnosis as gemini_diagnosis, unfence,
 };
-use super::scene::compose;
+use super::scene::arrange;
 use crate::generation::{SceneMode, VisualFailure, VisualResult};
 use crate::models::{ModelOutput, ModelProvider};
+use desk::Desk;
 
 const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 const HTTP_TIMEOUT: Duration = Duration::from_secs(300);
@@ -429,7 +430,7 @@ where
         .map_err(VisualFailure::into_error)
     }
 
-    /// Compose one registry-selected scene and report every structured request cost.
+    /// Let the plugged author write one scene, lay it out, and report the cost of every request.
     pub(crate) fn scene_observed<F>(
         &self,
         language: &str,
@@ -437,59 +438,23 @@ where
         sentence: &str,
         target: &str,
         selection: (u8, SceneMode),
-        mut observe: F,
+        observe: F,
     ) -> VisualResult<Value>
     where
         F: FnMut(CostRecord) -> Result<()>,
     {
         let (attempt, mode) = selection;
-        let registry = LayoutRegistry::embedded()?;
-        let feature_data = feature_prompt_data(language, term, sentence)?;
-        let feature_prompt = self
+        let mut desk = Desk::new(self, mode, observe);
+        let scene = self
             .look
-            .worded(mode, render_feature_prompt(&feature_data)?)?;
-        let feature_schema = registry.feature_schema()?;
-        let (feature_raw, _) = self
-            .structured_text_observed(
-                GenerationStage::Features,
-                feature_prompt,
-                &feature_schema,
-                ThinkingLevel::Low,
-                FEATURE_MAX_OUTPUT_TOKENS,
-                &mut observe,
-            )
-            .map_err(|error| error.context("scene feature extraction request failed"))?;
-        let lenient = attempt.saturating_add(1) >= ARTIFACT_ATTEMPT_CEILING;
-        let selection = registry
-            .decode_features_lenient(unfence(feature_raw.trim()), lenient)
-            .and_then(|features| registry.eligible(&features)?.rank()?.select(term, attempt))
-            .map_err(UnusableReply::new)?;
-        let composer_card = selection.composer_card()?;
-        let composer =
-            render_layout_scene(language, term, sentence, selection.json(), &composer_card)?;
-        let mut composer_schema: Value = serde_json::from_str(layout_scene_schema())?;
-        composer_schema
-            .pointer_mut("/properties/panels")
-            .and_then(Value::as_object_mut)
-            .ok_or_else(|| anyhow!("composer schema must contain panel constraints"))?
-            .remove("maxItems");
-        let composer = self.look.worded(mode, composer)?;
-        let (composer_raw, finish) = self
-            .structured_text_observed(
-                GenerationStage::Scene,
-                composer,
-                &composer_schema,
-                ThinkingLevel::Low,
-                COMPOSER_MAX_OUTPUT_TOKENS,
-                &mut observe,
-            )
-            .map_err(|error| error.context("scene composition request failed"))?;
-        let mut scene = compose(composer_raw.as_str(), sentence, target, &selection, lenient)
-            .map_err(|error| {
-                error
-                    .context(format!("scene composer rejected {finish} output"))
-                    .context(RejectedReply::new("scene composer", composer_raw))
-            })?;
+            .draft(language, term, sentence, attempt, &mut desk)
+            .and_then(|draft| Ok(arrange(draft, (term, sentence, target), attempt)?))
+            .map_err(|failure| desk.blamed(failure))?;
+        self.admitted(scene, mode)
+    }
+
+    /// Mark a retold scene as soft once the plugged world lets it in.
+    fn admitted(&self, mut scene: Value, mode: SceneMode) -> VisualResult<Value> {
         if mode == SceneMode::Soft {
             scene["manga_panel"]["meta"]["layout_selection"]["scene_mode"] =
                 serde_json::json!("soft");
@@ -1372,47 +1337,24 @@ where
         decoded.into_meta(meta)
     }
 
+    /// Ask one structured question, once more in JSON mode when Gemini refuses its schema.
     fn structured_text_observed<F>(
         &self,
         stage: GenerationStage,
         prompt: String,
-        schema: &Value,
-        thinking: ThinkingLevel,
-        max_output_tokens: u32,
+        format: GenerationConfig,
         observe: &mut F,
     ) -> VisualResult<(String, String)>
     where
         F: FnMut(CostRecord) -> Result<()>,
     {
-        let config = match (&self.backend, stage) {
-            (ModelBackend::Gemini { .. }, GenerationStage::Scene) => GenerationConfig::json_mode(),
-            (ModelBackend::External(_), GenerationStage::Scene) => {
-                GenerationConfig::from_schema(schema.clone())
-            }
-            _ => GenerationConfig::json(schema.clone())?,
-        }
-        .with_thinking_level(thinking)
-        .with_max_output_tokens(max_output_tokens);
-        let request = Request::text(prompt.clone(), Some(config), None);
+        let request = Request::text(prompt.clone(), Some(format.clone()), None);
         let metered = match self.request_visual(stage, &request) {
-            Ok(metered) => metered,
-            Err(VisualFailure::Failed(error))
-                if stage != GenerationStage::Scene && schema_rejected(&error) =>
-            {
-                self.request_visual(
-                    stage,
-                    &Request::text(
-                        prompt,
-                        Some(
-                            GenerationConfig::json_mode()
-                                .with_thinking_level(thinking)
-                                .with_max_output_tokens(max_output_tokens),
-                        ),
-                        None,
-                    ),
-                )?
+            Err(VisualFailure::Failed(error)) if schema_rejected(&error) => {
+                let format = format.without_schema().ok_or(error)?;
+                self.request_visual(stage, &Request::text(prompt, Some(format), None))?
             }
-            Err(error) => return Err(error),
+            reply => reply?,
         };
         observe(metered.cost.clone())?;
         if matches!(
@@ -1502,24 +1444,6 @@ fn credential_rejection_code(code: &str) -> bool {
         code,
         "API_KEY_INVALID" | "UNAUTHENTICATED" | "PERMISSION_DENIED"
     )
-}
-
-fn render_layout_scene(
-    language: &str,
-    term: &str,
-    sentence: &str,
-    selection: &Value,
-    layout: &Value,
-) -> Result<String> {
-    Ok(layout_scene_prompt()
-        .replace("{language}", language)
-        .replace("{term}", term)
-        .replace("{sentence}", sentence)
-        .replace(
-            "{layout_selection}",
-            &serde_json::to_string_pretty(selection)?,
-        )
-        .replace("{selected_layout}", &serde_json::to_string_pretty(layout)?))
 }
 
 enum GeneratedResponse {
@@ -2181,6 +2105,7 @@ mod tests {
 
     use super::*;
     use crate::gemini::profile::{PromptPolicy, StageModels};
+    use crate::generation::layout::LayoutRegistry;
     use std::sync::Arc;
 
     #[test]
@@ -6060,14 +5985,15 @@ mod tests {
             .structured_text_observed(
                 GenerationStage::Features,
                 String::from("same prompt"),
-                &json!({
+                GenerationConfig::json(json!({
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {"ok": {"type": "boolean"}},
                     "required": ["ok"]
-                }),
-                ThinkingLevel::Low,
-                FEATURE_MAX_OUTPUT_TOKENS,
+                }))
+                .expect("a plain object schema must be supported")
+                .with_thinking_level(ThinkingLevel::Low)
+                .with_max_output_tokens(FEATURE_MAX_OUTPUT_TOKENS),
                 &mut |cost| {
                     costs.push(cost);
                     Ok(())
