@@ -1,5 +1,5 @@
 kamishibai agent contract
-Release: 1.22.0
+Release: 1.23.0
 
 Overview
 
@@ -32,7 +32,7 @@ kamishibai agent-contract
 
 It prints the contract embedded in the installed binary. Its `Release` always
 matches that binary's application version. The release-pinned remote copy is
-`https://raw.githubusercontent.com/anatoly-chichikov/kamishibai/v1.22.0/llms.txt`;
+`https://raw.githubusercontent.com/anatoly-chichikov/kamishibai/v1.23.0/llms.txt`;
 never use mutable `main/llms.txt` as the installed binary's contract.
 
 Language terminology is fixed:
@@ -206,12 +206,17 @@ from the entries. An explicit `--learning` value is normalized and validated
 before credential lookup, Gemini, cache writes, or session creation. It
 constrains Gemini understanding to that target and must match Gemini's returned
 target. Every explicit target and autodetection use separate understanding-cache
-identities. `--known` falls back to saved config; without either value, the
-command refuses and points to `config --known`.
+identities. Understanding cached before 1.23.0 is not reused, so `new` asks for
+those words again; sessions created earlier keep their senses. `--known` falls
+back to saved config; without either value, the command refuses and points to
+`config --known`.
 
 Each input line may be in either the known or learning language. An explicit
 learning language fixes the destination; autodetection infers it from foreign
 vocabulary anywhere in the full batch, even when known-language lines dominate.
+Since 1.23.0, when every foreign entry is an ordinary word in several languages,
+autodetection is told to take the first of those languages in catalog order
+instead of guessing; pass `--learning` to decide yourself.
 Known-language words and whole phrases request a natural expression in the
 learning language. For example, `new --word "мне не по себе" --known RU
 --learning EN --json` proposes an English expression with a Russian explanation.
@@ -219,7 +224,9 @@ The candidate `term` retains the original input; each translated sense adds a
 non-empty `translation` field containing its learning-language expression.
 Ordinary learning-language senses omit `translation`. The first sense is selected
 by default: an input hint takes priority, otherwise the common everyday meaning
-comes first. Distinct meanings may have different translations. Mixed batches
+comes first. Since 1.23.0 intake leaves out fewer figurative, colloquial, and less
+common meanings, so `--senses all` can make more cards.
+Distinct meanings may have different translations. Mixed batches
 keep one candidate per input line. `select`, `exclude`, and `correct` address the
 original candidate term; committed cards use the selected translated expression,
 so later `adjust` and `regenerate --card` address that learning-language term.
@@ -260,6 +267,14 @@ One Meta attempt uses at most six text requests. The ordinary four-attempt
 ceiling therefore allows at most 24 Meta requests per card. Intake, sound and
 visual generation have their own stages. All completed Meta requests count,
 including repairs, truncations and replies that cannot be decoded.
+
+Since 1.23.0 the voice and the scene of a new card start as soon as its sentence
+and transcription are settled, while the explanation is still being written. If
+the text then fails, that voice and scene are paid for and thrown away; retries
+run in turn, so this happens at most once per card. The recall, fidelity, and
+zoom checks of a drawn picture are sent at once, so a picture rejected by the
+first one has also paid for the other two. Requests, verdicts, and the order of
+events stay the same.
 
 Initial batch settings constrain card authoring (HIGH thinking). A fresh
 learning sentence that mixes scripts within a word can trigger one retry of
