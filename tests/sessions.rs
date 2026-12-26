@@ -509,6 +509,7 @@ struct GenerationCalls {
     phonetics: AtomicUsize,
     explanation: AtomicUsize,
     sound: AtomicUsize,
+    storyboard: AtomicUsize,
 }
 
 /// Read a complete local HTTP request before inspecting its JSON payload.
@@ -563,12 +564,16 @@ fn metered_generation_gemini(cell: PathBuf) -> (String, Arc<GenerationCalls>) {
                 let phonetics = request.contains("Verify only the two IPA fields");
                 let explanation = request.contains("Your task is to write this explanation")
                     || request.contains("Your task is to check a finished explanation");
+                let scene = request.contains("attentional_frame");
+                let features = !scene && request.contains("coverage_audit");
                 if sound {
                     counted.sound.fetch_add(1, Ordering::SeqCst);
                 } else if phonetics {
                     counted.phonetics.fetch_add(1, Ordering::SeqCst);
                 } else if explanation {
                     counted.explanation.fetch_add(1, Ordering::SeqCst);
+                } else if scene || features {
+                    counted.storyboard.fetch_add(1, Ordering::SeqCst);
                 } else {
                     counted.meta.fetch_add(1, Ordering::SeqCst);
                 }
@@ -579,6 +584,10 @@ fn metered_generation_gemini(cell: PathBuf) -> (String, Arc<GenerationCalls>) {
                     let mut value = super::explanation::cat_response();
                     value["meanings"][0] = serde_json::json!({"head":"a duck","note":"a water bird beside the pond","from":"1"});
                     serde_json::json!({"text":value.to_string()})
+                } else if scene {
+                    serde_json::json!({"text": super::gemini::dynamic_scene().to_string()})
+                } else if features {
+                    serde_json::json!({"text": super::gemini::scene_features().to_string()})
                 } else if phonetics {
                     serde_json::json!({"text": serde_json::json!({
                         "pronunciation": "kanaʁ",
@@ -617,7 +626,7 @@ fn metered_generation_gemini(cell: PathBuf) -> (String, Arc<GenerationCalls>) {
                     "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                     body.len()
                 );
-                if sound {
+                if scene {
                     seed_visual_artifacts(cell.as_path());
                 }
                 let _ = stream.write_all(response.as_bytes());
@@ -850,6 +859,7 @@ fn concurrent_sessions_share_one_meta_and_sound_request_with_exact_costs() {
             calls.phonetics.load(Ordering::SeqCst),
             calls.explanation.load(Ordering::SeqCst),
             calls.sound.load(Ordering::SeqCst),
+            calls.storyboard.load(Ordering::SeqCst),
             meta["requests"].as_u64(),
             meta["cost"]["nanos"].as_u64(),
             sound["requests"].as_u64(),
@@ -862,6 +872,7 @@ fn concurrent_sessions_share_one_meta_and_sound_request_with_exact_costs() {
             1,
             2,
             1,
+            2,
             Some(4),
             Some(273_000),
             Some(1),
@@ -1113,6 +1124,7 @@ fn failed_regeneration_cannot_redraw_a_completed_release_120_card() {
             card_named(&after, "lanterne")["artifacts"]["picture"].as_bool(),
             calls.meta.load(Ordering::SeqCst),
             calls.sound.load(Ordering::SeqCst),
+            calls.storyboard.load(Ordering::SeqCst),
             current.join("scene.json").exists(),
             fs::read(previous.join("picture.jpg")).is_ok_and(|cached| cached == picture),
         ),
@@ -1124,6 +1136,7 @@ fn failed_regeneration_cannot_redraw_a_completed_release_120_card() {
             Some(true),
             0,
             1,
+            0,
             false,
             true,
         ),

@@ -96,7 +96,22 @@ fn intake_gemini() -> (String, Arc<AtomicUsize>, Arc<Mutex<String>>) {
     (format!("http://127.0.0.1:{port}"), calls, request)
 }
 
-/// Start a local intake/meta/IPA/TTS endpoint for one configured waited generation.
+/// Name what one request of a generation is for.
+fn purpose(request: &str) -> &'static str {
+    [
+        ("gemini-3.8-flash-tts", "speech"),
+        ("Verify only the two IPA fields", "phonetics"),
+        ("Your task is to write this explanation", "explanation"),
+        ("attentional_frame", "scene"),
+        ("coverage_audit", "features"),
+        ("Initial sentence preset", "metadata"),
+    ]
+    .into_iter()
+    .find(|(mark, _)| request.contains(mark))
+    .map_or("intake", |(_, name)| name)
+}
+
+/// Start a local endpoint that answers every request of one configured waited generation once.
 fn configured_generation_gemini(
     cache: &Path,
     understanding: &str,
@@ -108,7 +123,7 @@ fn configured_generation_gemini(
         .expect("generation listener must have an address")
         .port();
     let calls = Arc::new(AtomicUsize::new(0));
-    let requests = Arc::new(Mutex::new(Vec::new()));
+    let requests = Arc::new(Mutex::new(Vec::<String>::new()));
     let observed = calls.clone();
     let captured = requests.clone();
     let cache = cache.to_path_buf();
@@ -118,30 +133,36 @@ fn configured_generation_gemini(
         for stream in listener.incoming().flatten() {
             let mut stream = stream;
             let request = read_request(&mut stream);
-            let call = observed.fetch_add(1, Ordering::SeqCst);
-            captured
-                .lock()
-                .expect("generation requests must lock")
-                .push(request);
-            let body = match call {
-                0 => intake_body(understanding.as_str()),
-                1 => meta_body(kind.as_str()),
-                2 => serde_json::json!({
-                    "candidates": [{"content": {"parts": [{"text": serde_json::json!({
+            observed.fetch_add(1, Ordering::SeqCst);
+            let asked = purpose(request.as_str());
+            let repeated = {
+                let mut requests = captured.lock().expect("generation requests must lock");
+                let repeated = requests.iter().any(|earlier| purpose(earlier) == asked);
+                requests.push(request);
+                repeated
+            };
+            assert!(
+                !repeated,
+                "configured generation sent an unexpected extra {asked} request"
+            );
+            let body = match asked {
+                "intake" => intake_body(understanding.as_str()),
+                "metadata" => meta_body(kind.as_str()),
+                "phonetics" => text_body(
+                    serde_json::json!({
                         "pronunciation": "ʃa",
                         "transcription": "lə ʃa dɔʁ"
-                    }).to_string()}]}}]
-                })
-                .to_string(),
-                3 => {
-                    serde_json::json!({"candidates":[{"content":{"parts":[{"text":"not JSON"}]}}]})
-                        .to_string()
-                }
-                4 => {
+                    })
+                    .to_string()
+                    .as_str(),
+                ),
+                "explanation" => text_body("not JSON"),
+                "speech" => tts_body(),
+                "features" => text_body(super::gemini::scene_features().to_string().as_str()),
+                _ => {
                     seed_visual(cache.as_path(), understanding.as_str());
-                    tts_body()
+                    text_body(super::gemini::dynamic_scene().to_string().as_str())
                 }
-                _ => panic!("configured generation sent an unexpected extra request"),
             };
             write_response(&mut stream, body.as_str());
         }
@@ -223,6 +244,10 @@ fn meta_body(kind: &str) -> String {
         }
     })
     .to_string()
+}
+
+fn text_body(text: &str) -> String {
+    serde_json::json!({"candidates": [{"content": {"parts": [{"text": text}]}}]}).to_string()
 }
 
 fn tts_body() -> String {
@@ -509,9 +534,9 @@ fn configured_new_can_generate_and_wait_in_one_offline_call() {
                     .get(2)
                     .is_some_and(|request| request.contains("Verify only the two IPA fields")
                         && request.contains("gemini-helium:generateContent")),
-                requests.get(4).is_some_and(
-                    |request| request.contains("gemini-3.8-flash-tts:generateContent")
-                ),
+                requests
+                    .iter()
+                    .any(|request| request.contains("gemini-3.8-flash-tts:generateContent")),
             ],
         ),
         (
@@ -524,7 +549,7 @@ fn configured_new_can_generate_and_wait_in_one_offline_call() {
             true,
             Some(0),
             serde_json::json!({"level": "b1", "types": "mixed"}),
-            5,
+            7,
             [true; 3],
         ),
         "configured new --generate --wait did not preserve settings through offline publication"

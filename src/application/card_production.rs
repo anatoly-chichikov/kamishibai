@@ -60,6 +60,9 @@ pub enum GenerationScope {
 }
 
 /// Records provider requests and usage before downstream decoding or settlement.
+///
+/// When the voice and the scene of a card start early, records arrive from several threads
+/// at once.
 pub trait GenerationCostLedger: Send + Sync {
     /// Persist a request record, including counters when its price is unknown.
     fn record(&self, scope: GenerationScope, usage: &CostRecord) -> Result<()>;

@@ -1,6 +1,7 @@
 //! Provider-neutral model boundary for the canonical card workflow.
 
 mod look;
+mod pace;
 mod workflow;
 
 use anyhow::Result;
@@ -42,6 +43,7 @@ pub enum GenerationStage {
 
 use crate::session::CostRecord;
 pub use look::{Look, MangaInk, PictureStyle, Resend, SoftWorld};
+pub use pace::Pace;
 pub use workflow::{Parts, cache_root, workflow};
 
 /// Execute one model request without owning card prompts, validation, or retries.
@@ -49,7 +51,9 @@ pub use workflow::{Parts, cache_root, workflow};
 /// Implementations own authentication, model selection, request authorization,
 /// network deadlines, and provider wire formats. Authorize every outbound call,
 /// including retries, and return observed usage even when its price is unknown.
-/// The workflow calls this boundary for all generation and inspection stages.
+/// The workflow calls this boundary for all generation and inspection stages, one request
+/// at a time unless the application chose an overlap with [`Pace`]: then up to three
+/// requests of one card arrive at once from different threads.
 /// Experimental embedding API; compatibility is not guaranteed.
 pub trait ModelProvider: Send + Sync {
     /// Perform one blocking request and return its typed output and measured usage.

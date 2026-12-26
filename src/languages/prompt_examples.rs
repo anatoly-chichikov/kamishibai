@@ -50,9 +50,9 @@ impl LanguagePromptExamples {
         })?)
     }
 
-    /// Render target-neutral intake examples in the support language.
-    pub(crate) fn intake(&self) -> Result<String> {
-        Ok(serde_json::to_string_pretty(&self.understanding.intake)?)
+    /// Render localized sense tags on one line as a JSON list.
+    pub(crate) fn sense_tags(&self) -> Result<String> {
+        Ok(serde_json::to_string(&self.understanding.markers.tags)?)
     }
 
     /// Render localized empty-result messages for sense correction.

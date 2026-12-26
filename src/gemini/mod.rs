@@ -14,9 +14,11 @@ mod workflow;
 pub(crate) use access::GeminiAccess;
 pub use client::{CredentialProbeError, GeminiClient, HttpTransport, Transport, TransportResponse};
 pub use profile::{EmbeddedPrompts, GeminiProfile, GenerationStage, PromptPolicy, StageModels};
+pub(crate) use protocol::UnusableReply;
 pub use protocol::{GeminiApiError, RejectedReply};
 pub(crate) use scene::validate_cached as validate_cached_scene;
 pub(crate) use understanding::GeminiUnderstanding;
+pub(crate) use workflow::paced;
 pub use workflow::workflow;
 
 use anyhow::Result;

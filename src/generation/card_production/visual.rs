@@ -8,7 +8,7 @@ use super::attempt_archive::{archived_reply, archived_sequence, latest_verdict};
 use super::cost_accounting::{
     AccountingHealth, CostAccounting, CostRecorder, attach_scene_cost, visual_costs,
 };
-use super::gemini_media::{GeminiRecall, GeminiTextGate, MeteredGemini};
+use super::gemini_media::{GeminiRecall, GeminiTextGate, MeteredGemini, PacedRecall};
 use super::picture_recovery::{
     LocalImageRejection, NoopProgress, PictureRecovery, render_recomposition_with_fallback,
 };
@@ -28,6 +28,7 @@ use crate::generation::manga::{
 };
 use crate::generation::{SceneComposer, SceneMode, VisualFailure, VisualResult, visual_revision};
 use crate::languages::LanguageCatalog;
+use crate::models::Pace;
 use crate::session::{
     ARTIFACT_ATTEMPT_CEILING, Artifact, ArtifactAttempt, ArtifactFile, CardCell, CardDraft,
     StateFailure,
@@ -53,7 +54,7 @@ struct RenderControls {
 }
 
 type GeminiIllustration =
-    Illustration<ReservedScene<SceneComposer<MeteredGemini>>, MangaRenderer<GeminiRecall>>;
+    Illustration<ReservedScene<SceneComposer<MeteredGemini>>, MangaRenderer<PacedRecall>>;
 
 /// Produces scenes and pictures while preserving visual recovery state.
 #[derive(Clone)]
@@ -69,6 +70,7 @@ struct VisualState {
     pictures: PictureRecovery,
     costs: CostAccounting,
     output: NativeOutput,
+    pace: Pace,
 }
 
 impl VisualState {
@@ -77,6 +79,7 @@ impl VisualState {
             pictures: PictureRecovery::default(),
             costs,
             output,
+            pace: Pace::in_turn(),
         }
     }
 }
@@ -96,6 +99,15 @@ impl VisualProduction {
             catalog,
             access,
             state: VisualState::new(costs, output),
+        }
+    }
+
+    /// Choose whether the checks of one picture run side by side.
+    #[must_use]
+    pub(super) fn with_pace(self, pace: Pace) -> Self {
+        Self {
+            state: VisualState { pace, ..self.state },
+            ..self
         }
     }
 
@@ -508,6 +520,7 @@ impl VisualProduction {
             ),
             picture_costs.clone(),
         );
+        let recall = PacedRecall::new(recall, self.state.pace);
         let picture_client = RequestCountingImage::guarded(
             MeteredGemini::new(client.clone(), picture_costs.clone()),
             cache.clone(),

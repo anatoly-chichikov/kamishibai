@@ -7,6 +7,7 @@ use crate::application::{CardWorkflow, GenerationCostLedger};
 use crate::gemini::{GeminiAccess, GeminiUnderstanding};
 use crate::generation::GeminiCardProduction;
 use crate::languages::catalog;
+use crate::models::Pace;
 use crate::publishing::{StudyPackagePublisher, SystemPublicationClock};
 
 use super::session::SessionCostScope;
@@ -71,7 +72,8 @@ fn compose(
 ) -> GeminiCardWorkflow {
     CardWorkflow::new(
         GeminiUnderstanding::new(access.clone(), cache.clone(), costs.clone()),
-        GeminiCardProduction::from_gemini(cache.clone(), catalog(), access, costs),
+        GeminiCardProduction::from_gemini(cache.clone(), catalog(), access, costs)
+            .with_pace(Pace::in_turn().with_early_media().with_concurrent_checks()),
         StudyPackagePublisher::new(cache, output, SystemPublicationClock),
     )
 }

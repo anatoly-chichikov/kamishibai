@@ -19,9 +19,11 @@ use crate::session::{
 /// A request refused after a step starts may raise the pause without spending an
 /// artifact attempt. Costs already incurred remain recorded, but unfinished work
 /// is discarded and bought again on resume: one such pause loses at most one
-/// composed scene. An index for a possibly sent scene stays reserved; a scene
-/// request confirmed not sent returns its index. A not-sent refusal without a
-/// reported pause is a failed attempt, bounded by the usual attempt ceiling.
+/// composed scene. When the voice and the scene start early, a pause during the text
+/// of a new card can also lose the voice. An index for a possibly sent
+/// scene stays reserved; a scene request confirmed not sent returns its index. A
+/// not-sent refusal without a reported pause is a failed attempt, bounded by the
+/// usual attempt ceiling.
 ///
 /// Errors writing or rolling back the core's own state, or recording costs,
 /// including in the caller's cost ledger, still reach the caller during a pause.
@@ -101,9 +103,10 @@ impl GenerationRun {
     /// If a request is refused and raises the pause during this step, return `None`
     /// and retain its costs without spending an artifact attempt. Unfinished work
     /// is discarded and repeated on resume, losing at most one composed scene per
-    /// such pause. A possibly sent scene keeps its index; a scene request confirmed
-    /// not sent returns its index. A not-sent refusal without a reported pause
-    /// spends an attempt and remains bounded by the usual attempt ceiling.
+    /// such pause, and also the voice when both start early.
+    /// A possibly sent scene keeps its index; a scene request confirmed not sent
+    /// returns its index. A not-sent refusal without a reported pause spends an
+    /// attempt and remains bounded by the usual attempt ceiling.
     /// Errors writing or rolling back the core's own state, or recording costs,
     /// including in the caller's cost ledger, still reach the caller during a pause.
     /// They do not spend an artifact attempt; incurred costs remain in the drafts.

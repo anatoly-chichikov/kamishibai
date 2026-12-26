@@ -10,10 +10,11 @@ use super::pass::CardRevision;
 
 /// Largest number of cards one batch commits.
 ///
-/// Generation is sequential single-flight at roughly 48 seconds and $0.19 per
-/// card, so this ceiling keeps the slowest realistic run under two hours and
-/// under twenty dollars. It bites only when a plan is first committed: a batch
-/// committed before the limit existed still generates and republishes.
+/// Cards are generated one after another, at roughly 48 seconds and $0.19 each
+/// even when no steps of a card overlap, so this ceiling keeps the slowest
+/// realistic run under two hours and under twenty dollars. It bites only when a
+/// plan is first committed: a batch committed before the limit existed still
+/// generates and republishes.
 pub const MAX_PLAN_CARDS: usize = 80;
 
 /// Artifact type produced for each card.
@@ -101,6 +102,15 @@ impl<T> ArtifactAttempt<T> {
     pub fn with_fault(mut self, fault: AttemptFault) -> Self {
         self.fault = Some(fault);
         self
+    }
+
+    /// Fail the operation after all while keeping the spend it already incurred.
+    #[must_use]
+    pub(crate) fn failed_with(self, error: anyhow::Error) -> Self {
+        Self {
+            result: Err(error),
+            ..self
+        }
     }
 
     /// Consume the operation into its result and primary incremental spend.

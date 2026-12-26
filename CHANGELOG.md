@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.0
+
+- New cards take less time. The voice and the scene are made while the explanation is still being written, and the three checks of a drawn picture run at once. A picture rejected by its first check now also pays for the other two.
+- Word meanings are listed more fully, including figurative and colloquial ones, and each explanation starts from the closest everyday word. Words understood by earlier releases are asked again; existing sessions keep their meanings.
+- Words that exist in several languages now go to the language you studied last, or to the first one in the list, instead of a random one. The other languages stay one click away.
+- Applications that embed the crate keep the strict order of steps and can choose either overlap on its own with `Parts::with_pace`. This is experimental.
+
 ## 1.22.0
 
 - Card explanations tell one thought with its reason in each section before any example. The request no longer carries ready-made sample cards. Existing cards keep their explanations.
